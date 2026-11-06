@@ -1,0 +1,19 @@
+# 敏感配置
+.env
+.env.*
+
+# 运行产物与备份
+*.exe
+*.bak
+*.tmp
+*.log
+
+# 虚拟环境
+venv/
+.venv/
+
+# 编辑器与系统
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store

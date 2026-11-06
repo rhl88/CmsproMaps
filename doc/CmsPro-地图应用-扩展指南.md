@@ -1,0 +1,290 @@
+# CmsPro 地图应用扩展指南
+
+> 版本：1.0.0 | 更新日期：2026-11-06
+> 应用版本：1.0.0 | 应用 ID：`cmspro.maps`
+> 适用应用：CmsproMaps v1.0.0+
+
+---
+
+## 一、概述
+
+本应用提供四类扩展接口，任意应用可按需组合使用：
+
+| 方式 | 适用场景 | 是否需要写 PHP |
+|------|---------|---------------|
+| Service 层 + 钩子点 | 其他应用在服务端注入标注、定制信息窗、覆盖渲染配置 | 是 |
+| 独立 JS 组件 | 已有页面内直接渲染地图，屏蔽三家 SDK 差异 | 否 |
+| Blade 片段 / 辅助函数 | 在 Blade 模板中一行输出地图 | 少量 |
+| URL / iframe 嵌入 | 完全不写代码，把地图页嵌入任意系统 | 否 |
+
+## 二、前置检查
+
+其他应用调用前应确认本应用已安装启用，避免应用被禁用时出现类不存在错误：
+
+```php
+if (! cmspro_maps_app_enabled('cmspro.maps')) {
+    return; // 地图应用未启用，跳过地图相关逻辑
+}
+```
+
+该函数同时检查 `ServiceProvider` 类是否存在与 `apps` 表 `status = 1`，异常时安全返回 `false`。如需声明强依赖，可在自己应用的 `manifest.json` 中把 `cmspro.maps` 写入 `dependencies.app_ids`。
+
+## 三、Service 层调用
+
+所有服务均已在 `ServiceProvider::register()` 中注册为单例，可直接通过容器解析。
+
+### 3.1 MapService（核心渲染服务）
+
+`App\Apps\CmsproMaps\Services\MapService`
+
+| 方法 | 签名 | 说明 |
+|------|------|------|
+| `provider()` | `provider(): string` | 当前默认厂商，非法配置自动回落 `tencent` |
+| `isConfigured()` | `isConfigured(?string $provider = null): bool` | 指定或当前厂商的前端密钥是否已配置 |
+| `renderConfig()` | `renderConfig(array $options = []): array` | 生成前端组件所需的完整配置（含 `sdkUrl`、`key`、`center`、`zoom`、`markers`） |
+| `markers()` | `markers(array $filters = []): array` | 取标注数组，已合并钩子注入并转换到目标坐标系 |
+
+`renderConfig()` 支持的 `options` 键：`provider`、`ids`、`category`、`source_app`、`source_key`、`lng`、`lat`、`zoom`、`height`、`embed`、`markers`。
+
+```php
+use App\Apps\CmsproMaps\Services\MapService;
+
+$config = app(MapService::class)->renderConfig([
+    'provider' => 'amap',
+    'ids'      => [12, 15],
+    'height'   => '480px',
+]);
+```
+
+`markers()` 支持的 `filters` 键：`ids`（数组）、`category`、`source_app`、`source_key`、`user_id`、`keyword`、`status`、`limit`、`provider`。
+
+### 3.2 MarkerService（标注数据服务）
+
+`App\Apps\CmsproMaps\Services\MarkerService`
+
+| 方法 | 签名 | 说明 |
+|------|------|------|
+| `paginate()` | `paginate(array $filters = [], int $perPage = 15): LengthAwarePaginator` | 后台分页列表 |
+| `findEnabled()` | `findEnabled(array $filters = []): Collection` | 仅启用点位，供前台渲染 |
+| `create()` | `create(array $data): MapMarker` | 新增，内含验证兜底并触发 Action 钩子 |
+| `update()` | `update(MapMarker $marker, array $data): MapMarker` | 局部更新，仅校验出现的必填字段 |
+| `delete()` | `delete(MapMarker $marker): void` | 删除 |
+| `validate()` | `validate(array $data, ?MapMarker $existing = null): ?string` | 返回面向用户的错误文案，无错误返回 `null` |
+| `normalize()` | `normalize(array $data, ?MapMarker $existing = null): array` | 空值规范化，避免 `null` 写入 NOT NULL 列 |
+
+其他应用可以把自己的业务点位写入本应用，用 `source_app` + `source_key` 建立归属：
+
+```php
+use App\Apps\CmsproMaps\Services\MarkerService;
+
+app(MarkerService::class)->create([
+    'title'       => 'XX 门店',
+    'lng'         => 116.397428,   // 必须传 GCJ-02
+    'lat'         => 39.90923,
+    'address'     => '北京市东城区',
+    'source_app'  => 'cmspro.shop',
+    'source_key'  => 'store_1024',
+    'status'      => 1,
+]);
+
+// 只取自己写入的点位
+$rows = app(MarkerService::class)->findEnabled([
+    'source_app' => 'cmspro.shop',
+    'source_key' => 'store_1024',
+]);
+```
+
+### 3.3 GeocodeService（服务端 Web API 代理）
+
+`App\Apps\CmsproMaps\Services\GeocodeService`
+
+| 方法 | 签名 | 说明 |
+|------|------|------|
+| `geocode()` | `geocode(string $address, string $region = '', ?string $provider = null): array` | 地址 → 坐标 |
+| `regeocode()` | `regeocode(float $lng, float $lat, ?string $provider = null): array` | 坐标 → 地址 |
+
+返回值为 `ApiResponse` 数组，成功时 `data` 含 `lng`、`lat`、`formatted_address`、`provider`、`action`。调用前需开启代理开关并配置对应厂商的服务端密钥。
+
+### 3.4 工具类
+
+| 类 | 常用方法 |
+|----|---------|
+| `CoordinateConverter` | `assertValid()`、`outOfChina()`、`wgs84ToGcj02()`、`gcj02ToWgs84()`、`gcj02ToBd09()`、`bd09ToGcj02()`、`forProvider()` |
+| `MapProvider` | `all()`、`isValid()`、`assertValid()`、`coordinateSystem()`、`sdkUrl()`、`securityConfig()`、`webApiUrl()`、`buildParams()`、`parse()` |
+| `SettingService` | `get()`、`set()`、`forget()`、`isConfigured()`、`frontendKey()`、`securityCode()`、`serverKey()`、`publicConfig()` |
+
+坐标统一示例：
+
+```php
+use App\Apps\CmsproMaps\Services\CoordinateConverter;
+
+// 设备采集的 WGS-84 坐标，转为百度底图可用的 BD-09
+$point = CoordinateConverter::forProvider(116.397428, 39.90923, 'baidu', 'wgs84');
+```
+
+## 四、钩子扩展点
+
+钩子由 `App\Services\HookManager` 提供。Filter 回调签名为 `function ($value, ...$args)` 且**必须返回修改后的值**；注册时第 4 参数必须传自己的 `app_id`，以便应用禁用时框架自动移除钩子。
+
+| 钩子点 | 类型 | 参数 | 用途 |
+|--------|------|------|------|
+| `cmspro.maps.config` | Filter | `$config, $options` | 覆盖 `provider`、`center`、`zoom`、`height` 等渲染配置 |
+| `cmspro.maps.markers` | Filter | `$markers, $filters` | 注入或修改标注数组 |
+| `cmspro.maps.marker.info` | Filter | `$info, $rawMarker` | 定制单个标注的信息窗内容 |
+| `cmspro.maps.marker.saved` | Action | `$marker, $mode` | 标注新增（`create`）/ 更新（`update`）后触发 |
+
+### 4.1 注入外部标注
+
+```php
+use App\Services\HookManager;
+
+app(HookManager::class)->registerFilter(
+    'cmspro.maps.markers',
+    function (array $markers, array $filters) {
+        $markers[] = [
+            'id'      => 'shop-1024',
+            'title'   => 'XX 门店',
+            'lng'     => 116.397428, // GCJ-02，由 MapService 自动转换到目标坐标系
+            'lat'     => 39.90923,
+            'address' => '北京市东城区',
+            'summary' => '营业时间 09:00 - 21:00',
+        ];
+        return $markers;
+    },
+    10,
+    'cmspro.shop'
+);
+```
+
+### 4.2 定制信息窗与覆盖配置
+
+```php
+app(HookManager::class)->registerFilter('cmspro.maps.marker.info', function (array $info) {
+    $info['summary'] .= '（数据来源：门店系统）';
+    return $info;
+}, 10, 'cmspro.shop');
+
+app(HookManager::class)->registerFilter('cmspro.maps.config', function (array $config) {
+    $config['zoom'] = 14;
+    return $config;
+}, 10, 'cmspro.shop');
+```
+
+### 4.3 监听标注变更
+
+```php
+app(HookManager::class)->registerAction(
+    'cmspro.maps.marker.saved',
+    function ($marker, string $mode) {
+        // $mode 为 create 或 update
+    },
+    10,
+    'cmspro.shop'
+);
+```
+
+## 五、辅助函数
+
+| 函数 | 说明 |
+|------|------|
+| `cmspro_maps_config($key, $default = null)` | 读取应用配置，敏感密钥自动解密 |
+| `cmspro_maps_forget_config_cache(array $keys)` | 清除配置缓存 |
+| `cmspro_maps_url($path = '')` | 生成前台页面 URL |
+| `cmspro_maps_embed_url(array $params = [])` | 生成 iframe 嵌入 URL |
+| `cmspro_maps_render(array $options = [])` | 返回地图容器与初始化脚本的 HTML |
+| `cmspro_maps_app_enabled($appId)` | 判断应用是否已安装启用 |
+
+```php
+// 在其他应用的 Blade 中
+{!! cmspro_maps_render(['height' => '420px', 'category' => '门店']) !!}
+```
+
+## 六、独立 JS 组件
+
+资源路径：`/apps/cmspro.maps/js/cmspro-maps.js`（由系统安装时自动发布，禁止手工复制到 `public/` 后再提交）。
+
+```html
+<div id="my-map" class="cmspro-maps-container" style="height: 420px;"></div>
+<script src="{{ asset('apps/cmspro.maps/js/cmspro-maps.js') }}"></script>
+<script>
+    // config 由 MapService::renderConfig() 生成，服务端注入
+    CmsproMaps.init(document.getElementById('my-map'), config);
+</script>
+```
+
+| 方法 | 说明 |
+|------|------|
+| `CmsproMaps.init(container, config)` | 初始化地图与标注，返回 `Promise`；未配置密钥时显示友好提示 |
+| `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标 |
+| `CmsproMaps.toInternal(lng, lat, provider)` | 把厂商坐标转换为 GCJ-02 |
+| `CmsproMaps.version` | 组件版本号 |
+
+自动初始化：给容器加 `data-cmspro-maps` 属性，并通过 `window.CMSPRO_MAPS_CONFIG` 或 `data-config`（JSON 字符串）传入配置即可，组件在 `DOMContentLoaded` 时自动调用 `init()`。
+
+组件内置三家 SDK 加载逻辑：腾讯使用 `TMap` GL JS、高德使用 JS API 2.0（加载前注入 `_AMapSecurityConfig`）、百度使用 `BMapGL`。信息窗内容全部经过 HTML 转义，跳转链接仅允许 `http(s)://`。
+
+## 七、Blade 片段
+
+```blade
+@include('cmspro.maps::Components.map', ['options' => ['height' => '360px', 'category' => '门店']])
+```
+
+片段会自行调用 `MapService::renderConfig()` 生成配置、输出容器并调用 `CmsproMaps.init()`，容器 ID 自动生成，可在同一页面多次引入。
+
+## 八、URL / iframe 嵌入
+
+```html
+<iframe src="{{ cmspro_maps_embed_url(['ids' => '1,2', 'provider' => 'amap']) }}"
+        width="100%" height="520" frameborder="0"></iframe>
+```
+
+也可用公开接口按需拉取点位：
+
+```javascript
+fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
+    .then(function (res) { return res.json(); })
+    .then(function (res) {
+        // window.CMSPRO_MAPS_CONFIG 由服务端 MapService::renderConfig() 注入页面
+        var config = Object.assign({}, window.CMSPRO_MAPS_CONFIG, { markers: res.data });
+        CmsproMaps.init(document.getElementById('my-map'), config);
+    });
+```
+
+> 前端 SDK 地址与密钥必须由服务端 `MapService::renderConfig()` 生成后注入，不要在前端代码或静态文件中硬编码任何密钥。
+
+## 九、模型引用
+
+`App\Apps\CmsproMaps\Models\MapMarker`，表名 `app_cmspro_maps_markers`。
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `id` | bigint | 主键 |
+| `title` / `category` | string | 标注名称 / 分类 |
+| `lng` / `lat` | decimal(10,6) | GCJ-02 经纬度 |
+| `address` / `contact` / `phone` | string | 地址 / 联系人 / 电话 |
+| `image` / `summary` / `link_url` / `extra` | string | 信息窗内容 |
+| `icon` / `color` | string | 图标标识 / 颜色 |
+| `status` | tinyint | 0 禁用、1 启用 |
+| `sort` | int | 排序值，越大越靠前 |
+| `user_id` | bigint | 归属前台用户 |
+| `source_app` / `source_key` | string | 来源应用与业务键 |
+| `create_time` / `update_time` | timestamp | 输出格式统一 `Y-m-d H:i:s` |
+
+可用作用域：`enabled()`、`ofCategory()`、`ofUser()`、`ofSource()`。
+
+## 十、注意事项
+
+1. **数据隔离**：跨应用写入点位时务必设置 `source_app` 与 `source_key`，避免与其他应用的数据互相覆盖；用户端数据按 `user_id` 隔离。
+2. **钩子归属**：注册钩子的第 4 参数必须是自己应用的 `app_id`，不要借用 `cmspro.maps`，否则本应用禁用时钩子不会被正确清理。
+3. **坐标系**：写入与入参一律使用 GCJ-02。只有调用底层 `MapProvider` 或直接使用厂商 SDK 时才需要处理 BD-09。
+4. **配置缓存**：通过 `SettingService::set()` 或应用设置页保存配置后会自动清缓存；若直接改 `config_items` 表，需调用 `cmspro_maps_forget_config_cache()`。
+5. **密钥安全**：前端 SDK 密钥必然出现在浏览器中，请配置 Referer 域名白名单；服务端密钥只保存在数据库密文中，不在任何前端响应里回显。
+6. **事务边界**：`cmspro.maps.marker.saved` 在 `create()` / `update()` 完成后触发，回调内的副作用不会随本应用写入一起回滚，请勿在回调内做需要强一致性的操作。
+7. **合规范围**：只允许腾讯、高德、百度三家底图；不得引入境外或不合格瓦片源，不得改绘国界与敏感区域，不得公开他人位置数据。
+8. **测试落点**：其他应用针对本应用写的测试应放在自己应用的 `Tests/` 目录，不要放入框架 `tests/`。
+
+## 十一、版本与更新日志
+
+| 版本 | 日期 | 更新人 | 说明 |
+|------|------|--------|------|
+| 1.0.0 | 2026-11-06 | 开发团队 | 初始版本，提供四类扩展接口与四个自定义钩子点 |

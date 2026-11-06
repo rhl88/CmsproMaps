@@ -1,0 +1,347 @@
+/**
+ * 地图应用 · 统一前端组件
+ *
+ * 屏蔽腾讯 GL JS / 高德 JS API 2.0 / 百度 JS API GL 三家 SDK 差异，
+ * 对外只暴露 CmsproMaps.init / CmsproMaps.pick 两个入口。
+ *
+ * 合规说明：
+ * 1. 仅加载三家合规官方 SDK，地址由后端按使用者自申请的密钥生成；
+ * 2. 组件自身不内置任何密钥；未配置时给出友好提示而非空白地图；
+ * 3. 信息窗内容一律转义后输出，禁止注入 HTML；
+ * 4. 坐标由后端统一转换后传入（百度底图为 BD-09，其余为 GCJ-02）。
+ */
+(function (global) {
+    'use strict';
+
+    var VERSION = '1.0.0';
+    var SDK_CACHE = {};
+    var MARKER_SVG = 'data:image/svg+xml,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34">' +
+        '<path d="M13 0C6 0 0 5.7 0 12.8 0 22.3 13 34 13 34s13-11.7 13-21.2C26 5.7 20 0 13 0z" fill="#2d7ff9"/>' +
+        '<circle cx="13" cy="12.8" r="4.8" fill="#fff"/></svg>'
+    );
+
+    /** HTML 转义：所有来自业务数据的文本都经过此函数再进入信息窗。 */
+    function esc(value) {
+        return String(value === null || value === undefined ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    /** 仅允许 http/https 链接，避免 javascript: 伪协议。 */
+    function safeUrl(url) {
+        return /^https?:\/\//i.test(String(url || '')) ? String(url) : '';
+    }
+
+    /** 构造信息窗 HTML（标题、地址、联系人、电话、图片、简介、跳转链接）。 */
+    function infoHtml(info) {
+        var html = ['<div class="cmspro-maps-info">',
+            '<div class="cmspro-maps-info-title">' + esc(info.title) + '</div>'];
+        var image = safeUrl(info.image);
+        if (image) {
+            html.push('<img class="cmspro-maps-info-image" src="' + esc(image) + '" alt="">');
+        }
+        [
+            ['地址', info.address],
+            ['联系人', info.contact],
+            ['电话', info.phone],
+            ['简介', info.summary],
+            ['', info.extra]
+        ].forEach(function (row) {
+            var label = row[0];
+            var value = String(row[1] || '');
+            if (value !== '') {
+                html.push('<div class="cmspro-maps-info-row">' +
+                    (label ? '<span class="cmspro-maps-info-label">' + esc(label) + '：</span>' : '') +
+                    esc(value) + '</div>');
+            }
+        });
+        var link = safeUrl(info.link_url);
+        if (link) {
+            html.push('<a class="cmspro-maps-info-link" href="' + esc(link) +
+                '" target="_blank" rel="noopener noreferrer">查看详情</a>');
+        }
+        html.push('</div>');
+
+        return html.join('');
+    }
+
+    /** 在容器内展示提示（未配置密钥 / SDK 加载失败）。 */
+    function showNotice(container, message) {
+        container.innerHTML = '';
+        var box = document.createElement('div');
+        box.className = 'cmspro-maps-notice';
+        box.textContent = message;
+        container.appendChild(box);
+    }
+
+    /** 补全配置默认值。 */
+    function normalizeConfig(options) {
+        var config = options || {};
+        return {
+            provider: config.provider || 'tencent',
+            configured: config.configured === true,
+            sdkUrl: config.sdkUrl || '',
+            securityConfig: config.securityConfig || {},
+            center: config.center || { lng: 116.397428, lat: 39.90923 },
+            zoom: Number(config.zoom) || 12,
+            markers: Array.isArray(config.markers) ? config.markers : [],
+            assetsUrl: config.assetsUrl || '',
+            markersUrl: config.markersUrl || ''
+        };
+    }
+
+    /** 按厂商取全局 SDK 对象。 */
+    function getApi(provider) {
+        if (provider === 'tencent') return global.TMap;
+        if (provider === 'amap') return global.AMap;
+        if (provider === 'baidu') return global.BMapGL;
+        return null;
+    }
+
+    /**
+     * 动态加载官方 SDK（同一厂商只加载一次）。
+     * 高德安全密钥必须在 script 标签插入之前注入 window._AMapSecurityConfig。
+     */
+    function loadSdk(config) {
+        var provider = config.provider;
+        if (SDK_CACHE[provider]) return SDK_CACHE[provider];
+
+        var security = config.securityConfig || {};
+        Object.keys(security).forEach(function (key) {
+            global[key] = security[key];
+        });
+
+        SDK_CACHE[provider] = new Promise(function (resolve, reject) {
+            var script = document.createElement('script');
+            script.type = 'text/javascript';
+            script.async = true;
+            script.src = config.sdkUrl;
+            script.onload = function () {
+                var api = getApi(provider);
+                if (!api) {
+                    SDK_CACHE[provider] = null;
+                    reject(new Error('SDK 未就绪'));
+                    return;
+                }
+                resolve(api);
+            };
+            script.onerror = function () {
+                SDK_CACHE[provider] = null;
+                reject(new Error('SDK 加载失败'));
+            };
+            document.head.appendChild(script);
+        });
+
+        return SDK_CACHE[provider];
+    }
+
+    /** 创建地图实例，屏蔽三家构造差异。 */
+    function createMap(container, config, api) {
+        var center = config.center;
+        var provider = config.provider;
+
+        if (provider === 'tencent') {
+            return {
+                api: api,
+                map: new api.Map(container, {
+                    center: new api.LatLng(center.lat, center.lng),
+                    zoom: config.zoom
+                })
+            };
+        }
+
+        if (provider === 'amap') {
+            return {
+                api: api,
+                map: new api.Map(container, {
+                    viewMode: '2D',
+                    center: [center.lng, center.lat],
+                    zoom: config.zoom
+                })
+            };
+        }
+
+        var map = new api.Map(container);
+        map.centerAndZoom(new api.Point(center.lng, center.lat), config.zoom);
+        map.enableScrollWheelZoom(true);
+        return { api: api, map: map };
+    }
+
+    /** 渲染标注与信息窗。 */
+    function renderMarkers(ctx, config) {
+        var provider = config.provider;
+        var api = ctx.api;
+        var map = ctx.map;
+        var list = config.markers;
+
+        function findMarker(id) {
+            for (var i = 0; i < list.length; i++) {
+                if (String(list[i].id) === String(id)) return list[i];
+            }
+            return {};
+        }
+
+        if (provider === 'tencent') {
+            var geometries = list.map(function (m, i) {
+                return {
+                    id: String(m.id === undefined ? i : m.id),
+                    styleId: 'default',
+                    position: new api.LatLng(m.lat, m.lng)
+                };
+            });
+            var layer = new api.MultiMarker({
+                map: map,
+                styles: {
+                    default: new api.MarkerStyle({
+                        width: 26, height: 34, anchor: { x: 13, y: 34 }, src: MARKER_SVG
+                    })
+                },
+                geometries: geometries
+            });
+            var info = new api.InfoWindow({
+                map: map,
+                position: new api.LatLng(config.center.lat, config.center.lng),
+                offset: { x: 0, y: -34 }
+            });
+            info.close();
+            layer.on('click', function (evt) {
+                info.setContent(infoHtml(findMarker(evt.geometry.id)));
+                info.setPosition(evt.geometry.position);
+                info.open();
+            });
+            return;
+        }
+
+        if (provider === 'amap') {
+            var amapInfo = new api.InfoWindow({ offset: new api.Pixel(0, -34) });
+            list.forEach(function (m) {
+                var marker = new api.Marker({
+                    position: [m.lng, m.lat],
+                    title: String(m.title || ''),
+                    icon: new api.Icon({ size: new api.Size(26, 34), image: MARKER_SVG, imageSize: new api.Size(26, 34) })
+                });
+                map.add(marker);
+                marker.on('click', function () {
+                    amapInfo.setContent(infoHtml(m));
+                    amapInfo.open(map, marker.getPosition());
+                });
+            });
+            return;
+        }
+
+        list.forEach(function (m) {
+            var point = new api.Point(m.lng, m.lat);
+            var marker = new api.Marker(point);
+            map.addOverlay(marker);
+            marker.addEventListener('click', function () {
+                map.openInfoWindow(new api.InfoWindow(infoHtml(m), { width: 260 }), point);
+            });
+        });
+    }
+
+    /** BD-09 → GCJ-02（地图选点后回填内部统一坐标系）。 */
+    function toInternal(lng, lat, provider) {
+        if (provider !== 'baidu') return { lng: lng, lat: lat };
+        var x = lng - 0.0065;
+        var y = lat - 0.006;
+        var z = Math.sqrt(x * x + y * y) - 0.00002 * Math.sin(y * Math.PI * 3000 / 180);
+        var theta = Math.atan2(y, x) - 0.000003 * Math.cos(x * Math.PI * 3000 / 180);
+        return { lng: z * Math.cos(theta), lat: z * Math.sin(theta) };
+    }
+
+    /**
+     * 初始化地图。
+     * @param {HTMLElement} container 地图容器（必须有固定高度）
+     * @param {Object} options 由 MapService::renderConfig() 生成的配置
+     * @returns {Promise<Object|null>} 地图上下文
+     */
+    function init(container, options) {
+        var config = normalizeConfig(options);
+        if (!container) return Promise.resolve(null);
+
+        if (!config.configured || !config.sdkUrl) {
+            showNotice(container, '未配置地图密钥，请在「地图 → 应用设置」中填写所选厂商的密钥。');
+            return Promise.resolve(null);
+        }
+
+        return loadSdk(config).then(function (api) {
+            var ctx = createMap(container, config, api);
+            renderMarkers(ctx, config);
+            return ctx;
+        }).catch(function (error) {
+            showNotice(container, '地图加载失败：' + error.message + '。请检查密钥、域名白名单与网络。');
+            return null;
+        });
+    }
+
+    /**
+     * 地图选点（后台表单用）：点击地图后回调内部 GCJ-02 坐标。
+     * @param {Function} callback function (lng, lat)
+     */
+    function pick(container, options, callback) {
+        var config = normalizeConfig(options);
+        if (!container) return Promise.resolve(null);
+
+        if (!config.configured || !config.sdkUrl) {
+            showNotice(container, '未配置地图密钥，暂时无法在地图上选点。');
+            return Promise.resolve(null);
+        }
+
+        return loadSdk(config).then(function (api) {
+            var ctx = createMap(container, config, api);
+            var provider = config.provider;
+
+            if (provider === 'tencent') {
+                ctx.map.on('click', function (evt) {
+                    var p = toInternal(evt.latLng.getLng(), evt.latLng.getLat(), provider);
+                    callback(p.lng, p.lat);
+                });
+            } else if (provider === 'amap') {
+                ctx.map.on('click', function (evt) {
+                    var p = toInternal(evt.lnglat.getLng(), evt.lnglat.getLat(), provider);
+                    callback(p.lng, p.lat);
+                });
+            } else {
+                ctx.map.addEventListener('click', function (evt) {
+                    var p = toInternal(evt.point.lng, evt.point.lat, provider);
+                    callback(p.lng, p.lat);
+                });
+            }
+            return ctx;
+        }).catch(function (error) {
+            showNotice(container, '地图加载失败：' + error.message);
+            return null;
+        });
+    }
+
+    /**
+     * 自动初始化：任意页面给容器加 data-cmspro-maps 属性，
+     * 并通过 window.CMSPRO_MAPS_CONFIG 或 data-config 传入后端生成的配置即可。
+     */
+    function autoInit() {
+        var nodes = document.querySelectorAll('[data-cmspro-maps]');
+        Array.prototype.forEach.call(nodes, function (node) {
+            var config = {};
+            var raw = node.getAttribute('data-config');
+            if (raw) {
+                try { config = JSON.parse(raw); } catch (e) { config = {}; }
+            }
+            if (!config.sdkUrl && global.CMSPRO_MAPS_CONFIG) {
+                config = Object.assign({}, global.CMSPRO_MAPS_CONFIG, config);
+            }
+            if (config.sdkUrl) init(node, config);
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', autoInit);
+    } else {
+        autoInit();
+    }
+
+    global.CmsproMaps = { version: VERSION, init: init, pick: pick, toInternal: toInternal };
+})(window);

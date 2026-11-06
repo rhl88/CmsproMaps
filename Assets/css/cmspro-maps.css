@@ -1,0 +1,80 @@
+/**
+ * 地图应用 · 统一样式
+ * 容器必须显式设置高度，否则底图无法渲染（flex 布局下尤其需要注意）。
+ */
+.cmspro-maps-container {
+    position: relative;
+    width: 100%;
+    min-height: 240px;
+    background: #f5f7fa;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.cmspro-maps-notice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 200px;
+    padding: 24px;
+    color: #8a6d3b;
+    background: #fffbe6;
+    border: 1px dashed #ffe58f;
+    border-radius: 6px;
+    font-size: 14px;
+    line-height: 1.8;
+    text-align: center;
+}
+
+.cmspro-maps-info {
+    min-width: 200px;
+    max-width: 280px;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: #333;
+    word-break: break-all;
+}
+
+.cmspro-maps-info-title {
+    margin-bottom: 6px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1f2d3d;
+}
+
+.cmspro-maps-info-image {
+    display: block;
+    width: 100%;
+    max-height: 120px;
+    margin: 6px 0;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.cmspro-maps-info-row { margin: 3px 0; }
+.cmspro-maps-info-label { color: #8391a5; }
+
+.cmspro-maps-info-link {
+    display: inline-block;
+    margin-top: 8px;
+    color: #2d7ff9;
+    text-decoration: none;
+}
+
+/* 前台独立展示页 */
+.cmspro-maps-page { margin: 0; padding: 0; font-family: -apple-system, "Microsoft YaHei", sans-serif; color: #1f2d3d; }
+.cmspro-maps-page .cmspro-maps-header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #ebeef5; }
+.cmspro-maps-page .cmspro-maps-header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+.cmspro-maps-page .cmspro-maps-header p { margin: 6px 0 0; font-size: 13px; color: #8391a5; }
+.cmspro-maps-page .cmspro-maps-body { padding: 20px 24px; }
+.cmspro-maps-page .cmspro-maps-footer { padding: 12px 24px; font-size: 12px; color: #a0aec0; text-align: center; }
+
+/* iframe 嵌入页 */
+.cmspro-maps-embed, .cmspro-maps-embed body { width: 100%; height: 100%; margin: 0; }
+.cmspro-maps-embed .cmspro-maps-container { height: 100vh; border-radius: 0; }
+
+/* 后台表单选点区 */
+.cmspro-maps-picker { height: 280px; margin-top: 10px; }
+.cmspro-maps-picker-hint { margin: 6px 0; font-size: 12px; color: #8391a5; }

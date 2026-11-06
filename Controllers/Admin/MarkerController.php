@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Apps\CmsproMaps\Controllers\Admin;
+
+use App\Apps\CmsproMaps\Models\MapMarker;
+use App\Apps\CmsproMaps\Services\MapService;
+use App\Apps\CmsproMaps\Services\MarkerService;
+use App\Http\Controllers\Controller;
+use App\Http\Responses\ApiResponse;
+use Illuminate\Http\Request;
+
+/** 后台 · 位置标注管理（页面 + JSON 接口）。 */
+class MarkerController extends Controller
+{
+    public function __construct(
+        private MarkerService $markers,
+        private MapService $map
+    ) {
+    }
+
+    public function index()
+    {
+        return view('cmspro.maps::Admin.markers.index');
+    }
+
+    /** 地图预览页：按当前厂商渲染全部启用点位。 */
+    public function preview()
+    {
+        return view('cmspro.maps::Admin.markers.preview', [
+            'config' => $this->map->renderConfig(['height' => '100%']),
+        ]);
+    }
+
+    public function create()
+    {
+        return view('cmspro.maps::Admin.markers.form', [
+            'id'        => 0,
+            'mapConfig' => $this->map->renderConfig(['height' => '280px', 'markers' => []]),
+        ]);
+    }
+
+    public function edit($id)
+    {
+        $marker = MapMarker::find($id);
+        if (! $marker) {
+            abort(404, '标注不存在');
+        }
+
+        return view('cmspro.maps::Admin.markers.form', [
+            'id'        => $marker->id,
+            'mapConfig' => $this->map->renderConfig(['height' => '280px', 'markers' => []]),
+        ]);
+    }
+
+    /** Layui 表格数据接口：顶层 code / msg / count / data。 */
+    public function list(Request $request)
+    {
+        $perPage = max(1, min(100, (int) $request->input('limit', 15)));
+        $filters = [
+            'page'     => (int) $request->input('page', 1),
+            'keyword'  => trim((string) $request->input('keyword', '')),
+            'category' => trim((string) $request->input('category', '')),
+            'status'   => $request->input('status', ''),
+        ];
+        $paginator = $this->markers->paginate($filters, $perPage);
+
+        return response()->json([
+            'code'  => 0,
+            'msg'   => '',
+            'count' => $paginator->total(),
+            'data'  => $paginator->items(),
+        ]);
+    }
+
+    public function show($id)
+    {
+        $marker = MapMarker::find($id);
+        if (! $marker) {
+            return response()->json(ApiResponse::error(40401, '标注不存在'));
+        }
+
+        return response()->json(ApiResponse::success($marker));
+    }
+
+    public function store(Request $request)
+    {
+        if (! $this->hasPermission('cmspro.maps.marker.create')) {
+            return response()->json(ApiResponse::error(40301, '无权新增标注'));
+        }
+
+        $data = $request->all();
+        $error = $this->markers->validate($data);
+        if ($error !== null) {
+            return response()->json(ApiResponse::error(40001, $error));
+        }
+
+        $marker = $this->markers->create($data);
+
+        return response()->json(ApiResponse::success(['id' => $marker->id], '新增成功'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        if (! $this->hasPermission('cmspro.maps.marker.update')) {
+            return response()->json(ApiResponse::error(40301, '无权编辑标注'));
+        }
+
+        $marker = MapMarker::find($id);
+        if (! $marker) {
+            return response()->json(ApiResponse::error(40401, '标注不存在'));
+        }
+
+        $data = $request->all();
+        $error = $this->markers->validate($data, $marker);
+        if ($error !== null) {
+            return response()->json(ApiResponse::error(40001, $error));
+        }
+
+        $this->markers->update($marker, $data);
+
+        return response()->json(ApiResponse::success(['id' => $marker->id], '保存成功'));
+    }
+
+    public function destroy($id)
+    {
+        if (! $this->hasPermission('cmspro.maps.marker.delete')) {
+            return response()->json(ApiResponse::error(40301, '无权删除标注'));
+        }
+
+        $marker = MapMarker::find($id);
+        if (! $marker) {
+            return response()->json(ApiResponse::error(40401, '标注不存在'));
+        }
+
+        $this->markers->delete($marker);
+
+        return response()->json(ApiResponse::success(null, '删除成功'));
+    }
+
+    public function batchDelete(Request $request)
+    {
+        if (! $this->hasPermission('cmspro.maps.marker.delete')) {
+            return response()->json(ApiResponse::error(40301, '无权删除标注'));
+        }
+
+        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
+        MapMarker::whereIn('id', $ids)->delete();
+
+        return response()->json(ApiResponse::success(['count' => count($ids)], '删除成功'));
+    }
+
+    private function hasPermission(string $code): bool
+    {
+        $user = auth('admin')->user();
+        if ($user === null) {
+            return false;
+        }
+        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return true;
+        }
+
+        return (bool) $user->hasPermission($code);
+    }
+}
