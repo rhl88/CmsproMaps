@@ -1,0 +1,14 @@
+# 应用根目录 .exportignore
+# 版本控制（必须排除，.git/objects 内对象为只读，随包分发会导致解压失败）
+.git/
+.gitignore
+
+# 测试用例（开发期产物，不随应用分发）
+Tests/
+tests/
+
+# 运行产物与备份
+*.bak
+*.tmp
+*.log
+.env

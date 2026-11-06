@@ -22,7 +22,7 @@ class MarkerController extends Controller
 
     public function list(Request $request)
     {
-        $perPage = max(1, min(100, (int) $request->input('limit', 15)));
+        $perPage = max(1, min(100, (int) $request->input('per_page', 15)));
         $paginator = $this->markers->paginate([
             'page'    => (int) $request->input('page', 1),
             'user_id' => (int) auth('web')->id(),

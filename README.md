@@ -3,8 +3,8 @@
 | 项目 | 内容 |
 |------|------|
 | 应用 ID | `cmspro.maps` |
-| 文档版本 | 1.0.0 |
-| 应用版本 | 1.0.0 |
+| 文档版本 | 1.0.1 |
+| 应用版本 | 1.0.1 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 官方地址 | https://www.cmspro.cn/apps/cmspro.maps |
 
@@ -38,7 +38,10 @@ CmsproMaps/
 ├── Migrations/            # 幂等建表迁移 app_cmspro_maps_markers
 ├── Views/                 # Admin / User / Home / Components 视图
 ├── Assets/                # js/cmspro-maps.js 统一组件、css 统一样式
-├── Tests/                 # 应用级测试（单元、功能、页面渲染、扩展钩子）
+├── Http/Middleware/       # ForceJsonResponse：API 分组强制 JSON 响应
+├── Views/Home/maps/       # 前台视图按功能模块分目录
+├── Tests/                 # 应用级测试（单元、功能、页面渲染、扩展钩子、验收回归）
+├── .exportignore          # 发布排除清单（.git/、Tests/、运行产物）
 └── doc/                   # 三类应用文档
 ```
 
@@ -53,5 +56,22 @@ CmsproMaps/
 在框架根目录 `code/` 下执行：
 
 ```bash
+# 应用级测试：78 passed（215 assertions）
 php artisan test app/Apps/CmsproMaps/Tests
+
+# 框架全量回归：341 passed（1052 assertions）
+php artisan test
 ```
+
+运行测试一律使用 `php artisan test`，禁止 `phpunit --no-configuration`。应用测试放在应用内 `Tests/`，由根目录 `.exportignore` 排除，不进入发布包。
+
+## 合规例外
+
+三家官方 JS SDK 采用在线加载、密钥设置页不回显明文，均与通用规范条款存在差异，属有意识设计选择，已在[使用指南](./doc/CmsPro-地图应用-使用指南.md) 4.5 节备案理由与风险。
+
+## 变更记录
+
+| 版本 | 日期 | 说明 |
+|------|------|------|
+| 1.0.0 | 2026-11-06 | 初始版本 |
+| 1.0.1 | 2026-11-06 | 六维度验收整改与回归测试、文档同步；详见特性清单第十二、十三章 |

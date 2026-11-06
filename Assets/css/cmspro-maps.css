@@ -1,14 +1,60 @@
 /**
  * 地图应用 · 统一样式
- * 容器必须显式设置高度，否则底图无法渲染（flex 布局下尤其需要注意）。
+ *
+ * 颜色统一取自 CMSPRO UI 规范语义色板，前台使用 :root Design Token；
+ * 动效仅使用 transform，并支持 prefers-reduced-motion 降级。
  */
+:root {
+    --cmspro-maps-primary: var(--global-primary-color, #1e9fff);
+    --cmspro-maps-radius: var(--global-border-radius, 4px);
+    --cmspro-maps-info: #1e9fff;
+    --cmspro-maps-success: #16b777;
+    --cmspro-maps-danger: #ff5722;
+    --cmspro-maps-warning: #ffb800;
+    --cmspro-maps-text: #5f5f5f;
+    --cmspro-maps-border: #e6e6e6;
+    --cmspro-maps-bg: whitesmoke;
+    --cmspro-maps-dur-fast: .15s;
+    --cmspro-maps-dur-base: .25s;
+    --cmspro-maps-ease-out: ease-out;
+    --cmspro-maps-header-height: 56px;
+}
+
 .cmspro-maps-container {
     position: relative;
     width: 100%;
     min-height: 240px;
-    background: #f5f7fa;
-    border-radius: 6px;
+    background: var(--cmspro-maps-bg);
+    border-radius: var(--cmspro-maps-radius);
     overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* 首屏骨架屏：仅动画 transform，避免触发重排 */
+.cmspro-maps-skeleton {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    background: var(--cmspro-maps-bg);
+}
+
+.cmspro-maps-skeleton::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: linear-gradient(90deg, transparent, #fff, transparent);
+    transform: translateX(-100%);
+    animation: cmspro-maps-shimmer 1.2s var(--cmspro-maps-ease-out) infinite;
+}
+
+@keyframes cmspro-maps-shimmer {
+    to { transform: translateX(100%); }
 }
 
 .cmspro-maps-notice {
@@ -17,11 +63,11 @@
     justify-content: center;
     height: 100%;
     min-height: 200px;
-    padding: 24px;
-    color: #8a6d3b;
-    background: #fffbe6;
-    border: 1px dashed #ffe58f;
-    border-radius: 6px;
+    padding: 20px;
+    color: var(--cmspro-maps-warning);
+    background: var(--cmspro-maps-bg);
+    border: 1px dashed var(--cmspro-maps-border);
+    border-radius: var(--cmspro-maps-radius);
     font-size: 14px;
     line-height: 1.8;
     text-align: center;
@@ -30,46 +76,62 @@
 .cmspro-maps-info {
     min-width: 200px;
     max-width: 280px;
-    padding: 10px 12px;
-    font-size: 13px;
+    padding: 10px 15px;
+    font-size: 14px;
     line-height: 1.7;
-    color: #333;
+    color: var(--cmspro-maps-text);
     word-break: break-all;
 }
 
 .cmspro-maps-info-title {
-    margin-bottom: 6px;
-    font-size: 15px;
+    margin-bottom: 5px;
+    font-size: 16px;
     font-weight: 600;
-    color: #1f2d3d;
+    color: var(--cmspro-maps-text);
 }
 
 .cmspro-maps-info-image {
     display: block;
     width: 100%;
     max-height: 120px;
-    margin: 6px 0;
+    margin: 5px 0;
     object-fit: cover;
-    border-radius: 4px;
+    border-radius: var(--cmspro-maps-radius);
 }
 
-.cmspro-maps-info-row { margin: 3px 0; }
-.cmspro-maps-info-label { color: #8391a5; }
+.cmspro-maps-info-row { margin: 5px 0; }
+.cmspro-maps-info-label { color: var(--cmspro-maps-text); }
 
 .cmspro-maps-info-link {
     display: inline-block;
-    margin-top: 8px;
-    color: #2d7ff9;
+    margin-top: 10px;
+    min-height: 44px;
+    padding: 10px 0;
+    color: var(--cmspro-maps-info);
     text-decoration: none;
+    transition: color var(--cmspro-maps-dur-fast) var(--cmspro-maps-ease-out),
+                opacity var(--cmspro-maps-dur-fast) var(--cmspro-maps-ease-out);
+}
+
+.cmspro-maps-info-link:active { opacity: .7; }
+
+.cmspro-maps-info-link:focus-visible {
+    outline: 2px solid var(--cmspro-maps-info);
+    outline-offset: 2px;
 }
 
 /* 前台独立展示页 */
-.cmspro-maps-page { margin: 0; padding: 0; font-family: -apple-system, "Microsoft YaHei", sans-serif; color: #1f2d3d; }
-.cmspro-maps-page .cmspro-maps-header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #ebeef5; }
-.cmspro-maps-page .cmspro-maps-header h1 { margin: 0; font-size: 18px; font-weight: 600; }
-.cmspro-maps-page .cmspro-maps-header p { margin: 6px 0 0; font-size: 13px; color: #8391a5; }
-.cmspro-maps-page .cmspro-maps-body { padding: 20px 24px; }
-.cmspro-maps-page .cmspro-maps-footer { padding: 12px 24px; font-size: 12px; color: #a0aec0; text-align: center; }
+.cmspro-maps-page { margin: 0; padding: 0; color: var(--cmspro-maps-text); }
+.cmspro-maps-page .cmspro-maps-header {
+    min-height: var(--cmspro-maps-header-height);
+    padding: 15px 20px;
+    background: #fff;
+    border-bottom: 1px solid var(--cmspro-maps-border);
+}
+.cmspro-maps-page .cmspro-maps-header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.cmspro-maps-page .cmspro-maps-header p { margin: 5px 0 0; font-size: 12px; color: var(--cmspro-maps-text); }
+.cmspro-maps-page .cmspro-maps-body { padding: 15px 20px; }
+.cmspro-maps-page .cmspro-maps-footer { padding: 10px 20px; font-size: 12px; color: var(--cmspro-maps-text); text-align: center; }
 
 /* iframe 嵌入页 */
 .cmspro-maps-embed, .cmspro-maps-embed body { width: 100%; height: 100%; margin: 0; }
@@ -77,4 +139,38 @@
 
 /* 后台表单选点区 */
 .cmspro-maps-picker { height: 280px; margin-top: 10px; }
-.cmspro-maps-picker-hint { margin: 6px 0; font-size: 12px; color: #8391a5; }
+.cmspro-maps-picker-hint { margin: 5px 0; font-size: 12px; color: var(--cmspro-maps-text); }
+
+@media (max-width: 767px) {
+    .cmspro-maps-page .cmspro-maps-body { padding: 10px; }
+    .cmspro-maps-page .cmspro-maps-header { padding: 10px; }
+}
+
+/* 统一 Toast：成功 / 错误两类，自动消失，同文案防抖由组件控制 */
+.cmspro-maps-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    max-width: 80%;
+    margin: 0 auto;
+    padding: 10px 15px;
+    border-radius: var(--cmspro-maps-radius);
+    background: var(--cmspro-maps-text);
+    color: #fff;
+    font-size: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 12px);
+    transition: opacity var(--cmspro-maps-dur-base) var(--cmspro-maps-ease-out),
+                transform var(--cmspro-maps-dur-base) var(--cmspro-maps-ease-out);
+}
+
+.cmspro-maps-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+.cmspro-maps-toast--success { background: var(--cmspro-maps-success); }
+.cmspro-maps-toast--error { background: var(--cmspro-maps-danger); }
+
+@media (prefers-reduced-motion: reduce) {
+    .cmspro-maps-skeleton::after { animation: none; }
+    .cmspro-maps-info-link { transition: none; }
+    .cmspro-maps-toast { transition: none; }
+}

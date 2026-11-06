@@ -7,9 +7,9 @@
     <link rel="stylesheet" href="{{ asset('apps/cmspro.maps/css/cmspro-maps.css') }}">
 </head>
 <body>
-    <div id="cmspro-maps-embed-container" class="cmspro-maps-container" style="height: 100vh;"></div>
+    <div id="cmspro-maps-embed-container" class="cmspro-maps-container" style="height: 100vh;" role="region" aria-label="嵌入地图容器"></div>
     @if (! $config['configured'])
-        <div class="cmspro-maps-notice">未配置地图密钥，请在「地图 → 应用设置」中填写所选厂商的密钥。</div>
+        <div class="cmspro-maps-notice" role="status">未配置地图密钥，请在「地图 → 应用设置」中填写所选厂商的密钥。</div>
     @endif
     <script src="{{ asset('apps/cmspro.maps/js/cmspro-maps.js') }}"></script>
     <script>

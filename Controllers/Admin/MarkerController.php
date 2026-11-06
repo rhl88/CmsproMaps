@@ -20,12 +20,20 @@ class MarkerController extends Controller
 
     public function index()
     {
+        if ($denied = $this->deny('cmspro.maps.marker.view')) {
+            return $denied;
+        }
+
         return view('cmspro.maps::Admin.markers.index');
     }
 
     /** 地图预览页：按当前厂商渲染全部启用点位。 */
     public function preview()
     {
+        if ($denied = $this->deny('cmspro.maps.marker.view')) {
+            return $denied;
+        }
+
         return view('cmspro.maps::Admin.markers.preview', [
             'config' => $this->map->renderConfig(['height' => '100%']),
         ]);
@@ -33,6 +41,10 @@ class MarkerController extends Controller
 
     public function create()
     {
+        if ($denied = $this->deny('cmspro.maps.marker.create')) {
+            return $denied;
+        }
+
         return view('cmspro.maps::Admin.markers.form', [
             'id'        => 0,
             'mapConfig' => $this->map->renderConfig(['height' => '280px', 'markers' => []]),
@@ -41,6 +53,10 @@ class MarkerController extends Controller
 
     public function edit($id)
     {
+        if ($denied = $this->deny('cmspro.maps.marker.update')) {
+            return $denied;
+        }
+
         $marker = MapMarker::find($id);
         if (! $marker) {
             abort(404, '标注不存在');
@@ -55,7 +71,12 @@ class MarkerController extends Controller
     /** Layui 表格数据接口：顶层 code / msg / count / data。 */
     public function list(Request $request)
     {
-        $perPage = max(1, min(100, (int) $request->input('limit', 15)));
+        if ($denied = $this->deny('cmspro.maps.marker.view', true)) {
+            return $denied;
+        }
+
+        // 框架级约定：分页参数统一读 per_page，与列表页 limitName 对齐
+        $perPage = max(1, min(100, (int) $request->input('per_page', 15)));
         $filters = [
             'page'     => (int) $request->input('page', 1),
             'keyword'  => trim((string) $request->input('keyword', '')),
@@ -74,6 +95,10 @@ class MarkerController extends Controller
 
     public function show($id)
     {
+        if ($denied = $this->deny('cmspro.maps.marker.view', true)) {
+            return $denied;
+        }
+
         $marker = MapMarker::find($id);
         if (! $marker) {
             return response()->json(ApiResponse::error(40401, '标注不存在'));
@@ -147,6 +172,18 @@ class MarkerController extends Controller
         MapMarker::whereIn('id', $ids)->delete();
 
         return response()->json(ApiResponse::success(['count' => count($ids)], '删除成功'));
+    }
+
+    /** 无权限时返回 403（API 返回统一 JSON 错误码），有权限返回 null。 */
+    private function deny(string $code, bool $json = false)
+    {
+        if ($this->hasPermission($code)) {
+            return null;
+        }
+
+        return $json
+            ? response()->json(ApiResponse::error(40301, '无权访问地图标注'))
+            : response('无权访问地图标注', 403);
     }
 
     private function hasPermission(string $code): bool

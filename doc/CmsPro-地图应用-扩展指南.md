@@ -1,8 +1,8 @@
 # CmsPro 地图应用扩展指南
 
-> 版本：1.0.0 | 更新日期：2026-11-06
-> 应用版本：1.0.0 | 应用 ID：`cmspro.maps`
-> 适用应用：CmsproMaps v1.0.0+
+> 版本：1.0.1 | 更新日期：2026-11-06
+> 应用版本：1.0.1 | 应用 ID：`cmspro.maps`
+> 适用应用：CmsproMaps v1.0.1+
 
 ---
 
@@ -217,11 +217,12 @@ app(HookManager::class)->registerAction(
 | `CmsproMaps.init(container, config)` | 初始化地图与标注，返回 `Promise`；未配置密钥时显示友好提示 |
 | `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标 |
 | `CmsproMaps.toInternal(lng, lat, provider)` | 把厂商坐标转换为 GCJ-02 |
-| `CmsproMaps.version` | 组件版本号 |
+| `CmsproMaps.toast(message, type)` | 页面级轻提示，`type` 可取 `info` / `success` / `danger` / `warning`，复用页面内的 `aria-live` 容器 |
+| `CmsproMaps.version` | 组件版本号，当前 `1.0.1` |
 
 自动初始化：给容器加 `data-cmspro-maps` 属性，并通过 `window.CMSPRO_MAPS_CONFIG` 或 `data-config`（JSON 字符串）传入配置即可，组件在 `DOMContentLoaded` 时自动调用 `init()`。
 
-组件内置三家 SDK 加载逻辑：腾讯使用 `TMap` GL JS、高德使用 JS API 2.0（加载前注入 `_AMapSecurityConfig`）、百度使用 `BMapGL`。信息窗内容全部经过 HTML 转义，跳转链接仅允许 `http(s)://`。
+组件内置三家 SDK 加载逻辑：腾讯使用 `TMap` GL JS、高德使用 JS API 2.0（加载前注入 `_AMapSecurityConfig`）、百度使用 `BMapGL`。信息窗内容全部经过 HTML 转义，跳转链接仅允许 `http(s)://`。1.0.1 起，`init()` / `pick()` 在加载官方 SDK 前会先渲染骨架屏；SDK 加载失败或未配置密钥时通过 Toast 给出明确提示，不再出现无反馈的空白容器。骨架屏与 Toast 均遵循 `prefers-reduced-motion`。
 
 ## 七、Blade 片段
 
@@ -251,6 +252,8 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 ```
 
 > 前端 SDK 地址与密钥必须由服务端 `MapService::renderConfig()` 生成后注入，不要在前端代码或静态文件中硬编码任何密钥。
+
+> 1.0.1 起，所有 `/api/cmspro/maps` 接口均挂载应用内 `ForceJsonResponse` 中间件，无论请求是否带 JSON `Accept`，参数校验失败都返回结构化 JSON（如 `{"code":40001,...}`）而非 302 跳转；`fetch` 侧应按 `code` 判断成功与否，不要依赖 HTTP 3xx。
 
 ## 九、模型引用
 
@@ -282,9 +285,12 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 6. **事务边界**：`cmspro.maps.marker.saved` 在 `create()` / `update()` 完成后触发，回调内的副作用不会随本应用写入一起回滚，请勿在回调内做需要强一致性的操作。
 7. **合规范围**：只允许腾讯、高德、百度三家底图；不得引入境外或不合格瓦片源，不得改绘国界与敏感区域，不得公开他人位置数据。
 8. **测试落点**：其他应用针对本应用写的测试应放在自己应用的 `Tests/` 目录，不要放入框架 `tests/`。
+9. **配置写入**：需要修改本应用配置时请走 `SettingService::set()`，键必须在 `ALLOWED_KEYS` 白名单内；直接写 `config_items` 表会绕过密钥加密与缓存清理。
+10. **分页参数**：后台与用户端列表接口的分页参数为 `per_page`（Layui `limitName` 同名）；公开点位接口的 `limit` 表示取数上限，两者语义不同，不要混用。
 
 ## 十一、版本与更新日志
 
 | 版本 | 日期 | 更新人 | 说明 |
 |------|------|--------|------|
 | 1.0.0 | 2026-11-06 | 开发团队 | 初始版本，提供四类扩展接口与四个自定义钩子点 |
+| 1.0.1 | 2026-11-06 | 开发团队 | 六维度验收整改：新增 `CmsproMaps.toast()`、骨架屏与 SDK 加载失败提示；全部 API 强制 JSON 响应；配置写入白名单。四类扩展接口的方法签名与行为保持不变 |

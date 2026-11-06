@@ -7,6 +7,7 @@ use App\Apps\CmsproMaps\Services\SettingService;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 
 /**
  * 后台 · 应用设置
@@ -22,9 +23,13 @@ class SettingController extends Controller
 
     public function index()
     {
+        if (! $this->hasPermission('cmspro.maps.setting.manage')) {
+            return response('无权查看地图设置', 403);
+        }
+
         $values = [];
         $hasKeys = [];
-        foreach (array_keys((array) config('apps.cmspro.maps', [])) as $key) {
+        foreach (SettingService::ALLOWED_KEYS as $key) {
             $value = (string) $this->settings->get($key, '');
             $values[$key] = in_array($key, SettingService::ENCRYPTED_CODES, true) ? '' : $value;
             if (in_array($key, SettingService::ENCRYPTED_CODES, true)) {
@@ -44,8 +49,8 @@ class SettingController extends Controller
             return response()->json(ApiResponse::error(40301, '无权修改地图设置'));
         }
 
-        $data = $request->all();
-        unset($data['_token'], $data['_method']);
+        // 仅接收白名单内的配置项，禁止 $request->all() 带入任意字段
+        $data = $request->only(SettingService::ALLOWED_KEYS);
 
         // 密码框留空 = 保留原有密钥，避免误清空
         foreach (SettingService::ENCRYPTED_CODES as $key) {
@@ -62,6 +67,10 @@ class SettingController extends Controller
         }
 
         $this->settings->set($data);
+
+        // access_path 属于路由类配置，保存后必须清缓存才能生效
+        Artisan::call('route:clear');
+        Artisan::call('config:clear');
 
         return response()->json(ApiResponse::success(null, '保存成功'));
     }

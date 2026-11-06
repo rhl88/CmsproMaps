@@ -13,10 +13,20 @@
 </head>
 <body>
 <div class="pear-container">
-    <div class="layui-card">
-        <div class="layui-card-body">
-            <blockquote class="layui-elem-quote">这里仅展示归属于当前登录账号的点位。</blockquote>
-            <table id="user-marker-table" lay-filter="user-marker-table"></table>
+    <div class="layui-row layui-col-space15">
+        <div class="layui-col-md12">
+            <div class="layui-card">
+                <div class="layui-card-header"><i class="fa fa-info-circle" aria-hidden="true"></i> 说明</div>
+                <div class="layui-card-body">这里仅展示归属于当前登录账号的点位。</div>
+            </div>
+        </div>
+        <div class="layui-col-md12">
+            <div class="layui-card">
+                <div class="layui-card-header"><i class="fa fa-map-marker" aria-hidden="true"></i> 我的点位</div>
+                <div class="layui-card-body">
+                    <table id="user-marker-table" lay-filter="user-marker-table"></table>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -33,16 +43,25 @@
 <script>
 layui.use(['table', 'layer', 'jquery'], function () {
     var $ = layui.jquery;
+    var layer = layui.layer;
 
     $.ajaxSetup({
         headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-        statusCode: { 401: function () { top.location.href = '/login'; } }
+        statusCode: {
+            401: function () {
+                layer.msg('登录已过期，请重新登录', { icon: 2, time: 1500 }, function () {
+                    top.location.href = '/user/login';
+                });
+            }
+        }
     });
 
     layui.table.render({
         elem: '#user-marker-table',
         url: '/user/cmspro/maps/api/markers',
-        page: { layout: ['count', 'prev', 'page', 'next', 'limit'], groups: 5, limit: 15 },
+        skin: false,
+        request: { pageName: 'page', limitName: 'per_page' },
+        page: { layout: ['count', 'prev', 'page', 'next', 'limit'], groups: 5, limit: 15, limits: [15, 30, 50, 100] },
         cols: [[
             { field: 'id', title: 'ID', width: 80 },
             { field: 'title', title: '标注名称', minWidth: 160 },
@@ -52,7 +71,11 @@ layui.use(['table', 'layer', 'jquery'], function () {
             { field: 'create_time', title: '创建时间', width: 170 }
         ]],
         parseData: function (res) {
-            return { code: res.code === 0 ? 0 : 1, msg: res.msg || '', count: res.count || 0, data: res.data || [] };
+            if (res.code !== 0) {
+                layer.msg(res.message || res.msg || '列表加载失败', { icon: 2 });
+                return { code: 1, msg: res.message || '', count: 0, data: [] };
+            }
+            return { code: 0, msg: res.msg || '', count: res.count || 0, data: res.data || [] };
         }
     });
 });

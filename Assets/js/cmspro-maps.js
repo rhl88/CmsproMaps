@@ -13,13 +13,14 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.0';
+    var VERSION = '1.0.1';
     var SDK_CACHE = {};
     var MARKER_SVG = 'data:image/svg+xml,' + encodeURIComponent(
         '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34">' +
-        '<path d="M13 0C6 0 0 5.7 0 12.8 0 22.3 13 34 13 34s13-11.7 13-21.2C26 5.7 20 0 13 0z" fill="#2d7ff9"/>' +
+        '<path d="M13 0C6 0 0 5.7 0 12.8 0 22.3 13 34 13 34s13-11.7 13-21.2C26 5.7 20 0 13 0z" fill="#1e9fff"/>' +
         '<circle cx="13" cy="12.8" r="4.8" fill="#fff"/></svg>'
     );
+    var lastToast = { text: '', time: 0 };
 
     /** HTML 转义：所有来自业务数据的文本都经过此函数再进入信息窗。 */
     function esc(value) {
@@ -71,11 +72,42 @@
 
     /** 在容器内展示提示（未配置密钥 / SDK 加载失败）。 */
     function showNotice(container, message) {
+        hideSkeleton(container);
         container.innerHTML = '';
         var box = document.createElement('div');
         box.className = 'cmspro-maps-notice';
         box.textContent = message;
         container.appendChild(box);
+    }
+
+    /** 首屏骨架屏：SDK 加载期间占位，动画由 CSS transform 承担。 */
+    function showSkeleton(container) {
+        if (container.querySelector('.cmspro-maps-skeleton')) { return; }
+        var box = document.createElement('div');
+        box.className = 'cmspro-maps-skeleton';
+        box.setAttribute('aria-hidden', 'true');
+        container.appendChild(box);
+    }
+
+    function hideSkeleton(container) {
+        var box = container.querySelector('.cmspro-maps-skeleton');
+        if (box && box.parentNode) { box.parentNode.removeChild(box); }
+    }
+
+    /** 统一 Toast：成功 / 错误两类、自动消失、同文案 800ms 内防抖。 */
+    function toast(message, type) {
+        var host = document.getElementById('cmspro-maps-toast');
+        if (!host) { return; }
+
+        var now = Date.now();
+        if (message === lastToast.text && now - lastToast.time < 800) { return; }
+        lastToast = { text: message, time: now };
+
+        host.textContent = message;
+        host.className = 'cmspro-maps-toast cmspro-maps-toast--' +
+            (type === 'success' ? 'success' : 'error');
+        host.classList.add('is-visible');
+        global.setTimeout(function () { host.classList.remove('is-visible'); }, 3000);
     }
 
     /** 补全配置默认值。 */
@@ -268,12 +300,15 @@
             return Promise.resolve(null);
         }
 
+        showSkeleton(container);
         return loadSdk(config).then(function (api) {
             var ctx = createMap(container, config, api);
             renderMarkers(ctx, config);
+            hideSkeleton(container);
             return ctx;
         }).catch(function (error) {
             showNotice(container, '地图加载失败：' + error.message + '。请检查密钥、域名白名单与网络。');
+            toast('地图加载失败', 'error');
             return null;
         });
     }
@@ -291,6 +326,7 @@
             return Promise.resolve(null);
         }
 
+        showSkeleton(container);
         return loadSdk(config).then(function (api) {
             var ctx = createMap(container, config, api);
             var provider = config.provider;
@@ -311,9 +347,11 @@
                     callback(p.lng, p.lat);
                 });
             }
+            hideSkeleton(container);
             return ctx;
         }).catch(function (error) {
             showNotice(container, '地图加载失败：' + error.message);
+            toast('地图加载失败', 'error');
             return null;
         });
     }
@@ -343,5 +381,11 @@
         autoInit();
     }
 
-    global.CmsproMaps = { version: VERSION, init: init, pick: pick, toInternal: toInternal };
+    global.CmsproMaps = {
+        version: VERSION,
+        init: init,
+        pick: pick,
+        toInternal: toInternal,
+        toast: toast
+    };
 })(window);

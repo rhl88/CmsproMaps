@@ -31,6 +31,34 @@ class Install
     {
         $this->runMigrations();
         $this->seedDefaultConfigs();
+        $this->removeObsoleteFiles($fromVersion);
+    }
+
+    /**
+     * 清理升级解压覆盖后残留的废弃文件。
+     *
+     * 1.0.0 开发期曾把前台视图从 Views/Home/ 平铺迁入 Views/Home/maps/，
+     * 旧路径文件一旦残留可能被视图查找命中，须在升级时显式删除。
+     * 仅清理应用源码文件，storage/、public/uploads/ 等运行时数据不在范围内。
+     */
+    protected function removeObsoleteFiles(string $fromVersion): void
+    {
+        if (version_compare($fromVersion, '1.0.1', '>=')) {
+            return;
+        }
+
+        $obsolete = [
+            'Views/Home/index.blade.php',
+            'Views/Home/embed.blade.php',
+            'Views/Home/closed.blade.php',
+        ];
+
+        foreach ($obsolete as $relative) {
+            $path = __DIR__ . '/' . $relative;
+            if (is_file($path)) {
+                @unlink($path);
+            }
+        }
     }
 
     /** 迁移兜底：执行成功后写入 migrations 表记录，避免系统重复执行。 */

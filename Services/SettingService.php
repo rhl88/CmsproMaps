@@ -16,6 +16,14 @@ use Illuminate\Support\Facades\Crypt;
  */
 class SettingService
 {
+    /** 设置接口允许写入的配置项白名单（与 manifest.json 的 config_groups 逐项对应）。 */
+    public const ALLOWED_KEYS = [
+        'provider', 'tencent_js_key', 'amap_js_key', 'amap_security_code', 'baidu_js_ak',
+        'default_lng', 'default_lat', 'default_zoom', 'access_path', 'allow_embed',
+        'server_api_enabled', 'enable_hook_log', 'tencent_server_key', 'amap_server_key',
+        'baidu_server_ak', 'http_timeout',
+    ];
+
     /** 需要加密存储的配置项白名单（不含前缀的 name）。 */
     public const ENCRYPTED_CODES = [
         'tencent_js_key', 'amap_js_key', 'amap_security_code', 'baidu_js_ak',
@@ -52,12 +60,11 @@ class SettingService
      */
     public function set(array $values): void
     {
-        $allowed = array_keys((array) config(ServiceProvider::CONFIG_KEY, []));
-        $groupId = (int) (ConfigGroup::where('app_id', ServiceProvider::APP_ID)->orderBy('id')->value('id') ?? 0);
+        $groupMap = $this->resolveConfigGroupMap();
         $changed = [];
 
         foreach ($values as $key => $value) {
-            if (! in_array($key, $allowed, true)) {
+            if (! in_array($key, self::ALLOWED_KEYS, true)) {
                 continue;
             }
 
@@ -71,9 +78,10 @@ class SettingService
             if ($existing) {
                 $existing->update(['value' => $stored]);
             } else {
+                // 新建配置项必须归到 manifest 声明的分组，避免触发 group_code 唯一键冲突
                 ConfigItem::create([
                     'code'     => $code,
-                    'group_id' => $groupId,
+                    'group_id' => $groupMap[$key] ?? 0,
                     'name'     => $key,
                     'type'     => in_array($key, self::ENCRYPTED_CODES, true) ? 'password' : 'text',
                     'value'    => $stored,
@@ -95,6 +103,36 @@ class SettingService
         foreach ($keys as $key) {
             Cache::forget(self::CACHE_PREFIX . $key);
         }
+    }
+
+    /**
+     * 以 manifest.json 为唯一基准解析「配置项 name → config_groups.id」。
+     *
+     * 早期实现把所有新建配置项都写到第一个配置组，server 组配置缺失重建时会脱离
+     * manifest 声明，升级时可能触发 config_items_group_code_unique 冲突。
+     */
+    private function resolveConfigGroupMap(): array
+    {
+        $manifestPath = __DIR__ . '/../manifest.json';
+        if (! file_exists($manifestPath)) {
+            return [];
+        }
+
+        $manifest = json_decode((string) file_get_contents($manifestPath), true);
+        $map = [];
+
+        foreach (($manifest['config_groups'] ?? []) as $group) {
+            $groupId = (int) (ConfigGroup::where(
+                'code',
+                ServiceProvider::CONFIG_CODE_PREFIX . ($group['name'] ?? '')
+            )->value('id') ?? 0);
+
+            foreach (($group['items'] ?? []) as $item) {
+                $map[(string) ($item['name'] ?? '')] = $groupId;
+            }
+        }
+
+        return $map;
     }
 
     /** 判断指定（或当前默认）厂商的前端密钥是否已配置。 */

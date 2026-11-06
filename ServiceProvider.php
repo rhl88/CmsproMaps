@@ -95,7 +95,7 @@ class ServiceProvider extends BaseServiceProvider
             ->group(base_path(self::APP_PATH . '/Routes/home.php'));
 
         Route::prefix('api/cmspro/maps')
-            ->middleware(['web', 'throttle:60,1'])
+            ->middleware(['web', 'throttle:60,1', \App\Apps\CmsproMaps\Http\Middleware\ForceJsonResponse::class])
             ->name('cmspro.maps.api.')
             ->group(base_path(self::APP_PATH . '/Routes/home-api.php'));
     }

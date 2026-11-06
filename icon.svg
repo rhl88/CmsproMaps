@@ -1,5 +1,137 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="12" fill="#2d7ff9"/>
-  <path d="M32 12c-8.8 0-16 7-16 15.7C16 39 32 53 32 53s16-14 16-25.3C48 19 40.8 12 32 12z" fill="#fff"/>
-  <circle cx="32" cy="27.5" r="6" fill="#2d7ff9"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-labelledby="cmsproMapsIconTitle">
+    <title id="cmsproMapsIconTitle">地图</title>
+    <defs>
+        <!-- 底板：左上受光 → 右下收暗，与地钉高光、内孔阴影共用同一光源方向（左上）。
+             主色沿用旧版 #2D7FF9 家族，换版后仍能被认出是同一个应用；
+             明度控制在 L 78~132，为白色地钉（L 245+）留出足够对比。
+             末端不用近黑色：过深会在左下角砸出一块死黑空洞，收边交给底部暗角更稳 -->
+        <linearGradient id="mapsPlate" x1="0.15" y1="0" x2="0.85" y2="1">
+            <stop offset="0" stop-color="#3F7CEC"/>
+            <stop offset="0.46" stop-color="#2560D2"/>
+            <stop offset="1" stop-color="#123A8C"/>
+        </linearGradient>
+        <!-- 顶部柔光：模拟玻璃面板受光，44% 处即淡出，避免整体发灰 -->
+        <radialGradient id="mapsSheen" cx="0.27" cy="0.05" r="0.9">
+            <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.24"/>
+            <stop offset="0.44" stop-color="#FFFFFF" stop-opacity="0.05"/>
+            <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+        </radialGradient>
+        <!-- 定位环背后的一圈柔光：把地钉与底板之间的过渡垫软，
+             没有这层，白钉会像贴纸一样「按」在蓝板上 -->
+        <radialGradient id="mapsGlow" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#A6E4FF" stop-opacity="0.34"/>
+            <stop offset="0.5" stop-color="#5CB4FF" stop-opacity="0.11"/>
+            <stop offset="1" stop-color="#5CB4FF" stop-opacity="0"/>
+        </radialGradient>
+        <!-- 钉身：纯白 → 淡蓝。底部收冷，是钉身接住底图冷光的暗示，
+             也让白色不至于一路平到底、失去体积。
+             底部色不能压太深：实测 #D3E2FA 在 24px 下会让钉尖与背景混成一片，
+             钉子看起来像在 2/3 处被截断；提到 #E6EFFC 后尖端在小尺寸才连得上 -->
+        <linearGradient id="mapsPin" x1="0.22" y1="0" x2="0.78" y2="1">
+            <stop offset="0" stop-color="#FFFFFF"/>
+            <stop offset="0.52" stop-color="#FBFDFF"/>
+            <stop offset="1" stop-color="#E6EFFC"/>
+        </linearGradient>
+        <!-- 钉头右下内阴影：给球头做出「背光侧」的收边。
+             用径向渐变从右下压暗，而不是叠一个半透明黑圆，前者边缘不会出现硬圈。
+             峰值 0.5 是实测出来的：低于 0.35 时白钉在 24px 下就是一枚纯白圆点，
+             读不出球体；高于 0.6 则右半边发灰、像脏了 -->
+        <radialGradient id="mapsPinShade" cx="0.76" cy="0.8" r="0.66">
+            <stop offset="0" stop-color="#5C7FB8" stop-opacity="0.5"/>
+            <stop offset="0.55" stop-color="#5C7FB8" stop-opacity="0.16"/>
+            <stop offset="1" stop-color="#5C7FB8" stop-opacity="0"/>
+        </radialGradient>
+        <!-- 内孔：不是纯色挖空，而是一个浅碟。左上浅、右下深，
+             这样孔看起来是「凹进去」的，而不是一枚贴在钉头的蓝点 -->
+        <linearGradient id="mapsHole" x1="0.2" y1="0" x2="0.8" y2="1">
+            <stop offset="0" stop-color="#0E2A63"/>
+            <stop offset="1" stop-color="#1B4796"/>
+        </linearGradient>
+        <!-- 底部暗角：压住下边缘把重心往上推。强度必须克制——
+             过强会把钉尖一并吃掉：实测 0.45/0.30 时尖端与底板混成一片，
+             24px 下钉子看起来在 2/3 处被截断。现在压到 0.16 且色域上移，
+             只负责收暗四角，不参与主体明暗 -->
+        <radialGradient id="mapsVignette" cx="0.5" cy="1.22" r="0.9">
+            <stop offset="0" stop-color="#0B2050" stop-opacity="0.16"/>
+            <stop offset="1" stop-color="#0B2050" stop-opacity="0"/>
+        </radialGradient>
+        <!-- 钉尖落影：模糊成一片，制造「扎下去」的三维关系 -->
+        <filter id="mapsPinShadow" x="-90%" y="-90%" width="280%" height="280%">
+            <feGaussianBlur stdDeviation="1.8"/>
+        </filter>
+        <!-- 网格裁剪：与底板同圆角，保证网格不会在四角露出直角 -->
+        <clipPath id="mapsPlateClip">
+            <rect width="120" height="120" rx="24"/>
+        </clipPath>
+    </defs>
+
+    <!-- 圆角底板：rx=24（20% 圆角率），与后台 .app-icon 的圆角裁剪比例一致，避免二次圆角毛边 -->
+    <rect width="120" height="120" rx="24" fill="url(#mapsPlate)"/>
+    <rect width="120" height="120" rx="24" fill="url(#mapsSheen)"/>
+
+    <!-- 底图网格：两组极淡的等距线，是「这是一张地图」最省笔墨的表达。
+         不透明度定在 0.11：实测 0.055 时线芯与底板的亮度差只有 1~2，
+         放大到 200px 仍看不出线条，等于白画；提到 0.11 后差值约 4，200px 可辨、
+         24px 缩小时被抗锯齿平均掉，正好形成「大尺寸有细节、小尺寸保持干净」的层次。
+         裁剪在底板圆角内，避免网格在四角露出直角 -->
+    <g clip-path="url(#mapsPlateClip)" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="1">
+        <path d="M-10 24 L130 24 M-10 44 L130 44 M-10 64 L130 64 M-10 84 L130 84 M-10 104 L130 104"/>
+        <path d="M24 -10 L24 130 M44 -10 L44 130 M64 -10 L64 130 M84 -10 L84 130 M104 -10 L104 130"/>
+    </g>
+
+    <!-- 定位同心环：以钉头圆心 (60,42) 为心，两道 1px 细环。
+         这是「地图 / 定位」最快被读出的语义符号——它比折页地图强悍得多：
+         折页在 24px 会糊成灰块，而细环缩到小尺寸只是变淡，不会污染主体。
+         半径收到 34 / 23：40 会顶到画布边缘，视觉上像被裁掉的框。
+         不透明度 0.30 / 0.16 是实测出来的下限——低于 0.20 时环芯与底板亮度差不足 3，
+         放大到 200px 都看不见；再高则会在暗底上出现「光环」抢主体 -->
+    <g fill="none" stroke="#FFFFFF">
+        <circle cx="60" cy="42" r="23" stroke-opacity="0.30" stroke-width="1.1"/>
+        <circle cx="60" cy="42" r="34" stroke-opacity="0.16" stroke-width="1"/>
+    </g>
+
+    <!-- 钉体背后的柔光：垫在钉子下方，让白钉与蓝板之间有过渡层 -->
+    <circle cx="60" cy="46" r="30" fill="url(#mapsGlow)"/>
+
+    <!-- 钉尖落影：位置压在钉尖 (60,75) 正下方 2px，避免投影骑在钉尖上 -->
+    <ellipse cx="60" cy="77" rx="9" ry="2.8" fill="#06163A" opacity="0.45" filter="url(#mapsPinShadow)"/>
+
+    <!-- 地钉：钉头圆心 (60,42)、半径 14，尖端 (60,75)，圆心到尖端 d=33。
+         切点偏角由 cosθ=r/d=14/33=0.4242 得 θ≈64.90°，偏移 (r·sinθ=12.68, -r·cosθ=5.94)
+         → 左右切点 (47.32,36.06) / (72.68,36.06)。
+         两切点绕圆心的夹角为 2×64.90°=129.8°，小于 180°，属小弧，故 large-arc-flag 必须为 0；
+         取 1 会选中另一个圆心 (60,47.94)，钉头整体下移 5.94、与内孔不同心（首版即踩此坑）。
+         sweep-flag=1 表示角度递增方向，配合小弧即绕过钉头正上方，形成饱满的球头。
+         宽 28 : 高 47 ≈ 1 : 1.68，是标准地图销的比例；更瘦会读成针，更胖则失去锐气 -->
+    <path d="M60 75 L47.32 36.06 A14 14 0 0 1 72.68 36.06 Z" fill="url(#mapsPin)"/>
+
+    <!-- 钉头背光侧：白钉的体积感几乎全部来自这一层。
+         实测纯白钉身上叠白色高光（L 255 比 255）完全看不见，等于白画；
+         真正让球头「鼓」起来的是右下侧这道冷调内阴影 —— 渐变从右下 (0.74,0.76) 向外淡出，
+         所以只在背光侧形成约 -25 的亮度落差，左上保持纯净的高光感 -->
+    <circle cx="60" cy="42" r="14" fill="url(#mapsPinShade)"/>
+
+    <!-- 内孔：凹陷的浅碟。半径 5.6，孔壁由 mapsHole 渐变给出左上浅、右下深 -->
+    <circle cx="60" cy="42" r="5.6" fill="url(#mapsHole)"/>
+    <!-- 孔缘内侧一道淡青反光：让孔有「金属内壁」的科技感，
+         同时避免纯深色圆点被误读成脏污 -->
+    <circle cx="60" cy="42" r="5.6" fill="none" stroke="#8ADCFF" stroke-opacity="0.5" stroke-width="1"/>
+    <!-- 孔内左上的一小抹高光：孔是凹的，所以高光落在靠光源的那一侧内壁。
+         端点同样按「圆心 (60,42) + 半径 5.6」的角度算出：
+         t=200° → (54.74,40.08)，t=270° → (60,36.4) -->
+    <path d="M54.74 40.08 A5.6 5.6 0 0 1 60 36.4" fill="none"
+          stroke="#BFEBFF" stroke-opacity="0.5" stroke-width="1.1" stroke-linecap="round"/>
+
+    <!-- 钉尖收影：尖端向下的最后一段轻微压暗，避免白尖在深底上「漂」着。
+         底部两点必须落在两条斜边上：y=55.2 处斜边 x = 60 ± (75-55.2)/(75-36.06)×12.68 = 60 ± 6.45
+         → (53.55 / 66.45)。取 52.9/67.1 会溢出钉身边缘约 0.65，形成极淡的方角 -->
+    <path d="M60 75 L53.55 55.2 L66.45 55.2 Z" fill="#1E4A9E" opacity="0.06"/>
+
+    <!-- 底部暗角置于最上层，统一压暗四周，让主体更聚焦 -->
+    <rect width="120" height="120" rx="24" fill="url(#mapsVignette)"/>
+
+    <!-- 玻璃收边：1px 内描边，只在左侧受光侧明显，给底板一层「面板」厚度。
+         没有这一圈，整块底板会像平涂色块；有了它才有玻璃屏幕的质感 -->
+    <rect x="0.6" y="0.6" width="118.8" height="118.8" rx="23.4" fill="none"
+          stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.2"/>
 </svg>

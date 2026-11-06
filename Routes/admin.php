@@ -2,6 +2,7 @@
 
 use App\Apps\CmsproMaps\Controllers\Admin\MarkerController;
 use App\Apps\CmsproMaps\Controllers\Admin\SettingController;
+use App\Apps\CmsproMaps\Http\Middleware\ForceJsonResponse;
 use Illuminate\Support\Facades\Route;
 
 // 挂载前缀：/admin/cmspro/maps；中间件：web + auth:admin + permission:admin
@@ -14,7 +15,7 @@ Route::get('/markers/{id}/edit', [MarkerController::class, 'edit'])->whereNumber
 Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
 
 // ── 数据接口路由 ──
-Route::prefix('api')->name('api.')->group(function () {
+Route::prefix('api')->middleware(ForceJsonResponse::class)->name('api.')->group(function () {
     Route::get('/markers', [MarkerController::class, 'list'])->name('markers.list');
     Route::get('/markers/{id}', [MarkerController::class, 'show'])->whereNumber('id')->name('markers.show');
     Route::post('/markers', [MarkerController::class, 'store'])->name('markers.store');
