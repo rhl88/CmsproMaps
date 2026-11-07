@@ -32,6 +32,15 @@ class MapProviderTest extends CmsproMapsTestCase
         }
     }
 
+    public function test_百度SDK地址带官方异步加载回调(): void
+    {
+        $url = MapProvider::sdkUrl('baidu', 'UNIT-TEST-PLACEHOLDER');
+
+        $this->assertStringStartsWith('https://api.map.baidu.com/api?', $url);
+        $this->assertStringContainsString('type=webgl', $url);
+        $this->assertStringEndsWith('callback=__cmsproMapsBaiduReady', $url);
+    }
+
     public function test_代码内不预置任何可用密钥(): void
     {
         // 未传入密钥时，SDK 地址中不得出现任何密钥值（由应用层负责提示用户配置）

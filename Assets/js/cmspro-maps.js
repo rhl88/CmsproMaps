@@ -13,9 +13,11 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.5';
+    var VERSION = '1.0.6';
     var SDK_CACHE = {};
     var DEFAULT_MARKER_COLOR = '#1e9fff';
+    var BAIDU_CALLBACK = '__cmsproMapsBaiduReady';
+    var BAIDU_SDK_TIMEOUT = 15000;
 
     /** 预设标记形状；COLOR 占位符由白名单校验后的点位颜色替换。 */
     var ICON_SHAPES = {
@@ -155,12 +157,44 @@
     }
 
     /**
+     * 判定 SDK 是否真正可用。
+     * 百度带回调的引导脚本会先写入空的 window.BMapGL 占位对象并挂载 apiLoad，
+     * 只有 getscript 执行完毕才会填充 Map 等构造器，因此百度必须按构造器判定。
+     */
+    function isSdkReady(provider, api) {
+        if (!api) return false;
+        if (provider === 'baidu') return typeof api.Map === 'function';
+        return true;
+    }
+
+    /**
+     * 兜底：扩展方自行传入旧版百度地址时自动补齐官方异步回调参数。
+     * 缺回调时百度返回的是写文档流的引导脚本，动态插入后不会加载真正 SDK。
+     */
+    function ensureBaiduCallback(url) {
+        if (/[?&]callback=/.test(url)) return url;
+        return url + (url.indexOf('?') === -1 ? '?' : '&') + 'callback=' + BAIDU_CALLBACK;
+    }
+
+    /**
      * 动态加载官方 SDK（同一厂商只加载一次）。
      * 高德安全密钥必须在 script 标签插入之前注入 window._AMapSecurityConfig。
+     *
+     * 百度 GL v1.0 特殊处理：SDK 地址带 callback 时，官方引导脚本改用 appendChild
+     * 追加真正的 SDK；引导脚本自身的 onload 只代表引导完成，全局 BMapGL 要等百度
+     * 回调触发后才存在。因此百度分支忽略 onload，统一由回调 / 超时 / onerror 结算。
      */
     function loadSdk(config) {
         var provider = config.provider;
         if (SDK_CACHE[provider]) return SDK_CACHE[provider];
+
+        var isBaidu = provider === 'baidu';
+
+        // 同页其他位置已加载过百度 SDK 时直接复用，避免重复插入引导脚本
+        if (isBaidu && isSdkReady(provider, getApi(provider))) {
+            SDK_CACHE[provider] = Promise.resolve(getApi(provider));
+            return SDK_CACHE[provider];
+        }
 
         var security = config.securityConfig || {};
         Object.keys(security).forEach(function (key) {
@@ -168,22 +202,54 @@
         });
 
         SDK_CACHE[provider] = new Promise(function (resolve, reject) {
-            var script = document.createElement('script');
-            script.type = 'text/javascript';
-            script.async = true;
-            script.src = config.sdkUrl;
-            script.onload = function () {
-                var api = getApi(provider);
-                if (!api) {
+            var timer = null;
+            var settled = false;
+
+            /** 统一结算：清理计时器与全局回调；失败时清空缓存以便下次重试。 */
+            function finish(error, api) {
+                if (settled) return;
+                settled = true;
+                if (timer !== null) global.clearTimeout(timer);
+                if (isBaidu) delete global[BAIDU_CALLBACK];
+                if (error) {
                     SDK_CACHE[provider] = null;
-                    reject(new Error('SDK 未就绪'));
+                    reject(error);
                     return;
                 }
                 resolve(api);
+            }
+
+            if (isBaidu) {
+                global[BAIDU_CALLBACK] = function () {
+                    var api = getApi(provider);
+                    if (isSdkReady(provider, api)) { finish(null, api); return; }
+                    // 少数版本回调早于全局构造器挂载，短暂重试后仍不存在才判定失败
+                    var retries = 0;
+                    var poll = function () {
+                        if (settled) return;
+                        var ready = getApi(provider);
+                        if (isSdkReady(provider, ready)) { finish(null, ready); return; }
+                        if (++retries >= 20) { finish(new Error('SDK 未就绪')); return; }
+                        global.setTimeout(poll, 50);
+                    };
+                    global.setTimeout(poll, 50);
+                };
+                timer = global.setTimeout(function () {
+                    finish(new Error('SDK 加载超时'));
+                }, BAIDU_SDK_TIMEOUT);
+            }
+
+            var script = document.createElement('script');
+            script.type = 'text/javascript';
+            script.async = true;
+            script.src = isBaidu ? ensureBaiduCallback(config.sdkUrl) : config.sdkUrl;
+            script.onload = function () {
+                if (provider === 'baidu') { return; }
+                var api = getApi(provider);
+                finish(isSdkReady(provider, api) ? null : new Error('SDK 未就绪'), api);
             };
             script.onerror = function () {
-                SDK_CACHE[provider] = null;
-                reject(new Error('SDK 加载失败'));
+                finish(new Error('SDK 加载失败'));
             };
             document.head.appendChild(script);
         });

@@ -51,8 +51,11 @@ class MapProvider
         return match ($provider) {
             self::TENCENT => 'https://map.qq.com/api/gljs?' . http_build_query(['v' => '1.exp', 'key' => $key]),
             self::AMAP    => 'https://webapi.amap.com/maps?' . http_build_query(['v' => '2.0', 'key' => $key]),
+            // 百度 GL v1.0 必须带 callback：带回调时官方引导脚本改用 appendChild 插入 SDK，
+            // 不带回调则返回 document.write 引导脚本，动态加载会被浏览器忽略导致 BMapGL 不存在
             self::BAIDU   => 'https://api.map.baidu.com/api?' . http_build_query([
                 'v' => '1.0', 'type' => 'webgl', 'ak' => $key,
+                'callback' => '__cmsproMapsBaiduReady',
             ]),
         };
     }

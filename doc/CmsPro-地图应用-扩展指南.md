@@ -1,8 +1,8 @@
 # CmsPro 地图应用扩展指南
 
-> 版本：1.0.5 | 更新日期：2026-11-07
-> 应用版本：1.0.5 | 应用 ID：`cmspro.maps`
-> 适用应用：CmsproMaps v1.0.5+
+> 版本：1.0.6 | 更新日期：2026-11-07
+> 应用版本：1.0.6 | 应用 ID：`cmspro.maps`
+> 适用应用：CmsproMaps v1.0.6+
 
 ---
 
@@ -252,11 +252,13 @@ app(HookManager::class)->registerAction(
 | `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标 |
 | `CmsproMaps.toInternal(lng, lat, provider)` | 把厂商坐标转换为 GCJ-02 |
 | `CmsproMaps.toast(message, type)` | 页面级轻提示，`type` 可取 `info` / `success` / `danger` / `warning`，复用页面内的 `aria-live` 容器 |
-| `CmsproMaps.version` | 组件版本号，当前 `1.0.5` |
+| `CmsproMaps.version` | 组件版本号，当前 `1.0.6` |
 
 自动初始化：给容器加 `data-cmspro-maps` 属性，并通过 `window.CMSPRO_MAPS_CONFIG` 或 `data-config`（JSON 字符串）传入配置即可，组件在 `DOMContentLoaded` 时自动调用 `init()`。
 
 组件内置三家 SDK 加载逻辑：腾讯使用 `TMap` GL JS、高德使用 JS API 2.0（加载前注入 `_AMapSecurityConfig`）、百度使用 `BMapGL`。信息窗内容全部经过 HTML 转义，跳转链接仅允许 `http(s)://`。1.0.1 起，`init()` / `pick()` 在加载官方 SDK 前会先渲染骨架屏；SDK 加载失败或未配置密钥时通过 Toast 给出明确提示，不再出现无反馈的空白容器。骨架屏与 Toast 均遵循 `prefers-reduced-motion`。
+
+1.0.6 起，百度 GL v1.0 按官方推荐的异步方式加载：`MapProvider::sdkUrl()` 生成的地址带 `callback=__cmsproMapsBaiduReady`，百度引导脚本因此改用 `appendChild` 插入真正的 SDK，并在就绪后调用该回调。组件会在插入脚本前注册全局回调、忽略引导脚本自身的 `onload`（此时 `BMapGL` 只是空占位对象）、按 `BMapGL.Map` 构造器判定真正就绪，同时提供 15 秒超时兜底、失败清理与重试能力。扩展应用若直接传入旧版百度 SDK 地址，组件会自动补齐 `callback` 参数，无需改动业务代码。腾讯与高德仍按各自 `onload` 结算，逻辑不变。
 
 1.0.5 起，标记图标由每个点位的 `icon` / `color` 动态生成：腾讯 `MultiMarker` 为每个点位建立独立 `MarkerStyle`，高德使用独立 `Icon`，百度通过 `setIcon()` 应用（不支持时保持默认标记）。颜色仅接受 `/^#[0-9a-fA-F]{6}$/`，非法值回退 `#1e9fff`；`icon` 未知值回退水滴形状。因此 `markers` 数组中的 `icon`、`color` 字段现在会真实影响渲染效果。
 
@@ -340,3 +342,4 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 | 1.0.3 | 2026-11-07 | 开发团队 | 后台标注列表名称新增前台单点位页链接；组件版本号同步 1.0.3。四类扩展接口的方法签名与行为保持不变 |
 | 1.0.4 | 2026-11-07 | 开发团队 | 新增 `CategoryService` 与分类表；`MarkerService` 支持 `category_id` 写入并兼容旧的 `category` 名称写法，筛选 ID / 名称双向兼容；组件版本号同步 1.0.4。四类扩展接口的既有方法签名与行为保持不变 |
 | 1.0.5 | 2026-11-07 | 开发团队 | 标注表单图标 / 颜色改为下拉选择；`markers` 中的 `icon` / `color` 现会真实影响标记渲染（形状 + 颜色，颜色有十六进制白名单）；组件版本号同步 1.0.5。四类扩展接口的既有方法签名与行为保持不变 |
+| 1.0.6 | 2026-11-07 | 开发团队 | 百度 GL v1.0 改为官方异步回调加载：`sdkUrl()` 带 `callback`，组件按 `BMapGL.Map` 判定就绪并提供超时兜底；扩展应用传入旧版百度 SDK 地址时自动补齐 `callback`，无需改动业务代码；组件版本号同步 1.0.6。四类扩展接口的既有方法签名与行为保持不变 |
