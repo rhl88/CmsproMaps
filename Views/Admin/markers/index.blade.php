@@ -14,6 +14,7 @@
         .cmspro-maps-title-link { color: var(--cmspro-maps-info); }
         .cmspro-maps-title-link:hover { text-decoration: underline; }
         .cmspro-maps-title-link:focus-visible { outline: 2px solid var(--cmspro-maps-info); outline-offset: 2px; }
+        #btnCategory:focus-visible { outline: 2px solid var(--cmspro-maps-info); outline-offset: 2px; }
     </style>
     @include('admin.partials.permission-script')
 </head>
@@ -29,9 +30,19 @@
                             <input type="text" name="keyword" aria-label="标注名称" placeholder="请输入标注名称" class="layui-input" style="width:180px;">
                         </div>
                         <div class="layui-inline">
-                            <input type="text" name="category" aria-label="分类" placeholder="请输入分类" class="layui-input" style="width:140px;">
+                            <select name="category" id="category" aria-label="分类">
+                                <option value="">全部</option>
+                                @foreach ($categories as $category)
+                                    <option value="{{ $category['id'] }}">{{ $category['name'] }}</option>
+                                @endforeach
+                            </select>
                         </div>
                         <button type="button" class="layui-btn layui-btn-sm" id="btnSearch"><i class="fa fa-search" aria-hidden="true"></i> 搜索</button>
+                        <div class="layui-inline" style="float:right;">
+                            <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="btnCategory" data-permission="cmspro.maps.marker.view">
+                                <i class="fa fa-tags" aria-hidden="true"></i> 分类管理
+                            </button>
+                        </div>
                     </form>
                 </div>
             </div>
@@ -73,13 +84,15 @@
 layui.use(['table', 'form', 'layer', 'jquery'], function () {
     var $ = layui.jquery;
     var table = layui.table;
+    var form = layui.form;
     var layer = layui.layer;
     var TABLE_ID = 'marker-table';
+    var CATEGORY_OPTIONS_URL = '/admin/cmspro/maps/api/categories/options';
     var submitting = false;
     // 前台路径前缀取自设置页 access_path，禁止在前端硬编码 /cmspro-maps
     var FRONT_BASE = @json(rtrim(cmspro_maps_url(''), '/'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
 
-    /** 标注名称与 URL 拼进 HTML 前统一转义，避免 XSS。 */
+    /** 标注名称、分类名称与 URL 拼进 HTML 前统一转义，避免 XSS。 */
     function escapeHtml(value) {
         return String(value == null ? '' : value)
             .replace(/&/g, '&amp;')
@@ -118,6 +131,21 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
                 $(this).hide();
             }
         });
+    }
+
+    /** 分类管理弹窗内增删改后同步刷新搜索下拉；当前筛选失效时回落「全部」。 */
+    function refreshCategoryOptions() {
+        $.get(CATEGORY_OPTIONS_URL, function (res) {
+            if (res.code !== 0 || !Array.isArray(res.data)) { return; }
+            var selected = $('#category').val() || '';
+            var html = '<option value="">全部</option>';
+            res.data.forEach(function (item) {
+                html += '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.name) + '</option>';
+            });
+            $('#category').html(html).val(selected);
+            if (!$('#category').val()) { $('#category').val(''); }
+            form.render('select');
+        }).fail(function (xhr) { showError(xhr); });
     }
 
     var tableIns = table.render({
@@ -189,8 +217,24 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
     }
 
     $('#btnSearch').on('click', function () {
-        var form = layui.form.val('searchForm');
-        tableIns.reload({ where: { keyword: form.keyword || '', category: form.category || '' }, page: { curr: 1 } });
+        var filters = form.val('searchForm');
+        tableIns.reload({ where: { keyword: filters.keyword || '', category: filters.category || '' }, page: { curr: 1 } });
+    });
+
+    $('#btnCategory').on('click', function () {
+        if (!window.hasPermission || !window.hasPermission('cmspro.maps.marker.view')) {
+            layer.msg('无操作权限', { icon: 2, time: 1000 });
+            return;
+        }
+        layer.open({
+            type: 2, title: '分类管理', area: ['720px', '80%'],
+            shade: [0.5, '#000'], shadeClose: 0, closeBtn: 1,
+            content: '/admin/cmspro/maps/categories',
+            end: function () {
+                refreshCategoryOptions();
+                reloadTable();
+            }
+        });
     });
 
     table.on('toolbar(' + TABLE_ID + ')', function (obj) {
@@ -229,6 +273,8 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
             });
         }
     });
+
+    hidePermButtons();
 });
 </script>
 </body>

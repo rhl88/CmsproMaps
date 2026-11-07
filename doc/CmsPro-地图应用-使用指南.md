@@ -1,7 +1,7 @@
 # 地图应用 · 使用指南
 
-> 版本：1.0.3 | 更新日期：2026-11-07
-> 应用版本：1.0.3 | 应用 ID：`cmspro.maps`
+> 版本：1.0.4 | 更新日期：2026-11-07
+> 应用版本：1.0.4 | 应用 ID：`cmspro.maps`
 
 > 本指南帮助使用者安装、配置、运行和验证地图应用。
 
@@ -29,14 +29,16 @@
 ### 3.1 通过后台应用市场安装
 
 1. 进入后台「应用管理」，安装并启用「地图」应用。
-2. 安装流程自动完成：创建 `app_cmspro_maps_markers` 表、注册 16 个配置项、写入三终端菜单与 5 个权限。
-3. 系统自动把 `Assets/` 发布到 `public/apps/cmspro.maps/`，页面通过 `/apps/cmspro.maps/js/cmspro-maps.js` 引用组件。应用不会自行创建该目录，请勿手工删除。
+2. 安装流程自动完成：创建 `app_cmspro_maps_markers`、`app_cmspro_maps_categories` 两张表、给标注表补 `category_id` 关联列、注册 16 个配置项、写入三终端菜单与 5 个权限。
+3. 从 1.0.3 及更早版本升级时，`2026_11_07_000001` 迁移会把历史 `category` 名称去重导入分类表并回填 `category_id`；幂等，可重复执行，原 `category` 列保留为名称快照。MySQL / MariaDB 环境也可执行 `sql/V2026110701__create_app_cmspro_maps_categories_table.sql` 手工升级，脚本内含数据验证与回滚语句。
+4. 系统自动把 `Assets/` 发布到 `public/apps/cmspro.maps/`，页面通过 `/apps/cmspro.maps/js/cmspro-maps.js` 引用组件。应用不会自行创建该目录，请勿手工删除。
 
 ### 3.2 验证安装
 
 | 检查项 | 预期结果 |
 |--------|---------|
-| 数据库表 | 存在 `app_cmspro_maps_markers`，字段与表均带备注 |
+| 数据库表 | 存在 `app_cmspro_maps_markers` 与 `app_cmspro_maps_categories` 两张表，字段与表均带备注 |
+| 标注关联列 | `app_cmspro_maps_markers.category_id` 存在；历史分类名已导入分类表并回填该列 |
 | `apps` 表 `path` 字段 | 为相对路径 `app/Apps/CmsproMaps` |
 | 配置分组 | 存在 `app_cmspro_maps_basic` 与 `app_cmspro_maps_server` 两组 |
 | 后台菜单 | 出现「地图 → 标注管理 / 地图预览 / 应用设置」 |
@@ -100,8 +102,10 @@
 | 页面 URL | 验证要点 |
 |----------|---------|
 | `/admin/cmspro/maps/markers` | 列表分页、搜索、批量删除、按钮权限控制；点击「标注名称」在新标签页打开 `/{前台路径前缀}/{标注ID}`，前缀跟随「应用设置」的「前台路径前缀」，禁用点位前台不显示信息窗 |
-| `/admin/cmspro/maps/markers/create` | 新增标注；可在地图选点区单击回填经纬度 |
-| `/admin/cmspro/maps/markers/{id}/edit` | 编辑已有标注，表单自动回填 |
+| `/admin/cmspro/maps/markers` 搜索区 | 分类改为下拉（默认「全部」），选项来自分类表；同一行最右侧「分类管理」按钮打开弹窗，可对分类增删改查；关闭弹窗后下拉与列表自动刷新 |
+| `/admin/cmspro/maps/categories` | 分类管理弹窗页（由按钮以 iframe 打开）：关键词搜索、新增 / 编辑 / 删除、启用状态与关联标注数；改名同步已关联标注，仍被引用时不允许删除 |
+| `/admin/cmspro/maps/markers/create` | 新增标注；分类改为下拉选择（提交分类 ID）；可在地图选点区单击回填经纬度 |
+| `/admin/cmspro/maps/markers/{id}/edit` | 编辑已有标注，表单自动回填并选中当前分类；分类已停用时仍保留「（已停用）」选项，避免误清空 |
 | `/admin/cmspro/maps/markers/preview` | 按当前厂商渲染全部启用点位与信息窗 |
 | `/admin/cmspro/maps/settings` | 厂商切换、密钥填写、默认视图与代理开关 |
 
@@ -119,13 +123,13 @@
 | `/cmspro-maps/{id}` | 只渲染指定点位 |
 | `/cmspro-maps/embed?ids=1,2` | 精简嵌入页，可放入任意系统的 iframe |
 
-嵌入页支持参数：`ids`（逗号分隔的点位 ID）、`category`、`provider`、`source_app`、`source_key`、`lng`、`lat`、`zoom`。关闭「允许 iframe 嵌入」后，嵌入页返回 404 与说明页。
+嵌入页支持参数：`ids`（逗号分隔的点位 ID）、`category`、`provider`、`source_app`、`source_key`、`lng`、`lat`、`zoom`。`category` 自 1.0.4 起同时接受分类 ID 与分类名称，无法解析时按名称快照回退，旧链接无需改动。关闭「允许 iframe 嵌入」后，嵌入页返回 404 与说明页。
 
 ### 5.4 前台公开 API
 
 | 方法 | URL | 说明 |
 |------|-----|------|
-| GET | `/api/cmspro/maps/markers` | 返回启用点位，支持 `ids` / `category` / `source_app` / `source_key` / `limit` |
+| GET | `/api/cmspro/maps/markers` | 返回启用点位，支持 `ids` / `category`（分类 ID 或名称）/ `source_app` / `source_key` / `limit` |
 | GET | `/api/cmspro/maps/geocode` | 正向地理编码，参数 `address` / `region` / `provider` |
 | GET | `/api/cmspro/maps/regeocode` | 逆地理编码，参数 `lng` / `lat` / `provider` |
 
@@ -151,11 +155,20 @@
 **问：升级后旧文件残留？**
 答：1.0.0 开发期曾把前台视图从 `Views/Home/` 平铺迁入 `Views/Home/maps/`。升级到 1.0.1 时，`Install::upgrade()` 会按 `fromVersion` 执行废弃文件清单，显式删除 `Views/Home/index.blade.php`、`Views/Home/embed.blade.php`、`Views/Home/closed.blade.php` 三个旧文件，避免残留被视图查找命中。
 
+**问：升级到 1.0.4 后，原先手填的分类还在吗？**
+答：在。升级迁移会把历史 `category` 名称去重导入 `app_cmspro_maps_categories` 并回填 `category_id`，原有按名称筛选的前台链接与接口继续有效。导入幂等，重复升级不会产生重复分类。
+
+**问：分类改名或删除后，已录入的标注会怎样？**
+答：改名会在事务内同步刷新所有关联标注的分类名称快照，前台展示与筛选立即可用；仍被标注引用的分类不能删除，弹窗会提示引用数量，需先把这些标注调整到其他分类。
+
+**问：分类设为「禁用」后还能编辑旧标注吗？**
+答：可以。禁用分类不再出现在新增表单的下拉中，但编辑引用该分类的旧标注时会保留为「（已停用）」选项并选中，保存不会丢失分类。
+
 ## 七、卸载验证
 
 | 检查项 | 预期结果 |
 |--------|---------|
-| 数据表 | `app_cmspro_maps_markers` 被 `down()` 删除 |
+| 数据表 | `app_cmspro_maps_categories` 被 `down()` 删除、`app_cmspro_maps_markers.category_id` 列被移除，随后 `app_cmspro_maps_markers` 表被删除 |
 | `migrations` 表 | 本应用迁移记录被清理 |
 | 配置项与配置组 | 全部删除 |
 | 菜单与权限 | 由系统卸载流程删除 |
@@ -173,14 +186,15 @@ CmsproMaps/
 ├── Config/maps.php               # 默认配置
 ├── Routes/                       # admin / user / home / home-api
 ├── Controllers/                  # Admin / User / Home / HomeApi
-├── Services/                     # 渲染、标注、配置、代理、坐标、厂商适配
-├── Models/MapMarker.php          # 标注模型
-├── Migrations/                   # 幂等迁移
+├── Services/                     # 渲染、标注、分类、配置、代理、坐标、厂商适配
+├── Models/                       # MapMarker 标注模型、MapCategory 分类模型
+├── Migrations/                   # 幂等迁移（标注表、分类表与关联列）
+├── sql/                          # MySQL / MariaDB 升级 SQL（含验证与回滚）
 ├── Http/Middleware/              # ForceJsonResponse 强制 JSON 响应
-├── Views/                        # Admin / User / Home/maps / Components
+├── Views/                        # Admin（markers / categories / settings）/ User / Home/maps / Components
 ├── Assets/js/cmspro-maps.js      # 统一前端组件（骨架屏 / Toast）
 ├── Assets/css/cmspro-maps.css    # 统一样式（Design Token）
-├── Tests/                        # 应用级测试（含验收回归）
+├── Tests/                        # 应用级测试（含验收回归、分类回归）
 ├── .exportignore                 # 发布排除清单
 └── doc/                          # 三类应用文档
 ```
@@ -193,3 +207,4 @@ CmsproMaps/
 | 1.0.1 | 2026-11-06 | 六维度验收整改：设置白名单与分组解析、全端权限校验、强制 JSON 中间件、分页 `per_page`、缓存清理、升级废弃清单、`.exportignore`、交互与可访问性整改、13 个回归用例；A02 / A06 备案为例外（见 4.5） |
 | 1.0.2 | 2026-11-07 | 设置页密钥输入框改为文本框并明文回显已配置值，撤销 A06 例外；清空文本框并保存即删除密钥，落库仍加密；新增 7 个回归用例，应用级测试增至 85 个 |
 | 1.0.3 | 2026-11-07 | 后台标注列表的「标注名称」改为可点击链接，在新标签页打开 `/{前台路径前缀}/{标注ID}`；前缀跟随应用设置，名称与 URL 均做 HTML 转义；新增 5 个回归用例，应用级测试增至 90 个 |
+| 1.0.4 | 2026-11-07 | 分类实体化：新建分类表与 `category_id` 关联列、存量分类自动导入、改名同步名称快照与删除引用拦截、筛选参数兼容分类 ID 与名称；后台标注列表搜索行新增「分类管理」弹窗入口，搜索条件与标注表单的分类输入改为下拉；关闭弹窗联动刷新下拉与列表，停用分类编辑不丢分类；提供 SQL 升级脚本与回滚方案；新增 23 个回归用例，应用级测试增至 113 个（360 assertions） |

@@ -1,7 +1,7 @@
 # 地图应用 · 特性清单
 
-> 版本：1.0.3 | 更新日期：2026-11-07
-> 应用版本：1.0.3 | 应用 ID：`cmspro.maps`
+> 版本：1.0.4 | 更新日期：2026-11-07
+> 应用版本：1.0.4 | 应用 ID：`cmspro.maps`
 
 > 本文档整理本应用覆盖的 CmsPro v5 框架特性，并标注对应实现位置，作为后续开发与二次开发的参考。
 
@@ -13,7 +13,7 @@
 |---|------|------|---------|
 | 1 | 目录隔离 | 应用代码统一存放在 `app/Apps/CmsproMaps/` | `app/Apps/CmsproMaps/` |
 | 2 | 命名空间隔离 | 命名空间为 `App\Apps\CmsproMaps` | 全部 PHP 文件 |
-| 3 | 数据库隔离 | 表前缀 `app_cmspro_maps_` | `Migrations/2026_11_06_000001_create_app_cmspro_maps_markers_table.php` |
+| 3 | 数据库隔离 | 表前缀 `app_cmspro_maps_`，标注表与分类表共两张 | `Migrations/2026_11_06_000001_create_app_cmspro_maps_markers_table.php`、`Migrations/2026_11_07_000001_create_app_cmspro_maps_categories_table.php` |
 | 4 | 视图隔离 | 视图命名空间 `cmspro.maps::` | `ServiceProvider.php` 的 `loadViewsFrom()` |
 | 5 | 配置隔离 | 配置键 `apps.cmspro.maps`，配置项 code 前缀 `app_cmspro_maps_` | `Config/maps.php`、`ServiceProvider.php` |
 | 6 | manifest.json | 应用元数据唯一声明源 | `manifest.json` |
@@ -45,8 +45,8 @@
 |---|------|------|---------|
 | 18 | 幂等迁移 | `up()` 检查 `Schema::hasTable()`，`down()` 使用 `dropIfExists()` | `Migrations/` |
 | 19 | 表与字段备注 | 全部字段带 `->comment()`；MySQL 下表备注通过 `ALTER TABLE ... COMMENT` 添加 | `Migrations/` |
-| 20 | 统一时间字段 | `create_time` / `update_time`，模型 `$casts` 与 `serializeDate()` 输出 `Y-m-d H:i:s` | `Models/MapMarker.php` |
-| 21 | 索引设计 | `status`、`category`、`user_id`、`source_app + source_key` 四组索引 | `Migrations/` |
+| 20 | 统一时间字段 | `create_time` / `update_time`，两个模型的 `$casts` 与 `serializeDate()` 统一输出 `Y-m-d H:i:s` | `Models/MapMarker.php`、`Models/MapCategory.php` |
+| 21 | 索引设计 | 标注表 `status`、`category`、`category_id`、`user_id`、`source_app + source_key`；分类表 `name` 唯一索引与 `status + sort` 组合索引 | `Migrations/` |
 | 22 | Service 层兜底验证 | 任何入口均先验证再入库，避免空值写入 NOT NULL 列触发 500 | `Services/MarkerService.php` |
 | 23 | 归属隔离 | `source_app` / `source_key` / `user_id` 支持其他应用写入与查询自己的点位 | `Models/MapMarker.php` |
 
@@ -131,8 +131,17 @@
 | 68 | 密钥明文回显与加密存储 | 7 个密钥项落库使用 `Crypt` 加密，设置页文本框经解密后明文回显（开发文档 12A.5）；清空并保存即删除密钥；服务端密钥仍不进入公开 API 响应 | `Services/SettingService.php`、`Controllers/Admin/SettingController.php`、`Views/Admin/settings/index.blade.php` |
 | 69 | 嵌入开关 | 关闭时嵌入页显式返回 404 与说明 | `Controllers/Home/MapController.php` |
 | 70 | XSS 防护 | 信息窗 HTML 转义；设置页明文密钥经 Blade `{{ }}` 转义；跳转链接仅允许 `http(s)://`；JSON 输出使用 HEX 标志 | `Assets/js/cmspro-maps.js`、`Views/Admin/settings/index.blade.php`、`Services/MarkerService.php` |
-| 71 | 测试覆盖 | 90 个应用级测试用例（含 13 个验收回归 + 7 个密钥明文回显回归 + 5 个列表链接回归），覆盖单元、功能、页面渲染、权限、缓存与扩展钩子 | `Tests/` |
+| 71 | 测试覆盖 | 113 个应用级测试用例（360 assertions，含 13 个验收回归 + 7 个密钥明文回显回归 + 5 个列表链接回归 + 23 个分类回归），覆盖单元、功能、页面渲染、权限、缓存与扩展钩子 | `Tests/` |
 | 72 | 列表名称前台链接 | 后台标注名称渲染为 `target="_blank"` 链接，指向 `/{access_path}/{id}`；前缀由服务端注入、不硬编码，名称与 URL 均经 HTML 转义 | `Views/Admin/markers/index.blade.php` |
+| 73 | 分类实体化 | 新建 `app_cmspro_maps_categories` 表，标注表新增 `category_id` 关联列，保留 `category` 名称快照 | `Migrations/2026_11_07_000001_*`、`Models/MapCategory.php` |
+| 74 | 存量分类自动导入 | 迁移内调用 `importLegacyCategories()`，历史分类名去重建类并回填关联 ID，幂等可重复执行 | `Services/CategoryService.php` |
+| 75 | 改名同步与删除拦截 | 分类改名在事务内同步刷新关联标注名称快照；仍被标注引用时拒绝删除并给出引用数量 | `Services/CategoryService.php` |
+| 76 | 筛选参数双向兼容 | `category` 同时接受分类 ID 与分类名称，无法解析时回退名称快照，既有前台 API / 嵌入参数不受影响 | `Services/CategoryService.php`、`Services/MarkerService.php` |
+| 77 | 分类管理弹窗 | 后台标注列表搜索行最右侧「分类管理」按钮以 iframe 打开分类页，支持增删改查与关键词搜索；复用标注权限，不新增 manifest 权限 | `Views/Admin/markers/index.blade.php`、`Views/Admin/categories/index.blade.php`、`Controllers/Admin/CategoryController.php` |
+| 78 | 弹窗联动刷新 | 分类弹窗关闭后自动刷新搜索下拉选项与标注列表，分类名拼入 HTML 前统一转义 | `Views/Admin/markers/index.blade.php` |
+| 79 | 两处分类下拉 | 搜索条件改为下拉（默认「全部」）、标注表单改为 `category_id` 下拉；选项由服务端按分类表注入，首屏无闪烁 | `Views/Admin/markers/index.blade.php`、`Views/Admin/markers/form.blade.php`、`Controllers/Admin/MarkerController.php` |
+| 80 | 停用分类兼容 | 编辑旧标注时，已停用分类仍作为「（已停用）」选项保留并选中，避免保存时静默清空分类 | `Controllers/Admin/MarkerController::categoryOptions()` |
+| 81 | SQL 升级脚本 | 提供幂等 MySQL / MariaDB 正向脚本、数据验证语句与回滚方案，随应用包发布 | `sql/V2026110701__create_app_cmspro_maps_categories_table.sql` |
 
 ## 十二、合规例外备案
 
@@ -150,3 +159,4 @@
 | 1.0.1 | 2026-11-06 | 六维度验收整改：设置白名单与分组解析、全端权限校验、强制 JSON 中间件、分页 `per_page`、缓存清理、升级废弃清单、`.exportignore`、交互与可访问性整改、13 个回归用例；A02 / A06 备案为例外 |
 | 1.0.2 | 2026-11-07 | 设置页密钥改为文本框明文回显，撤销 A06 例外；清空即删除密钥，落库仍加密；新增 7 个回归用例，应用级测试增至 85 个 |
 | 1.0.3 | 2026-11-07 | 后台列表标注名称链接到前台单点位页，路径前缀由服务端注入；新增 5 个回归用例，应用级测试增至 90 个 |
+| 1.0.4 | 2026-11-07 | 标注分类实体化：新建分类表与 `category_id` 关联列、存量自动导入、改名同步与删除拦截、筛选 ID/名称双向兼容；后台新增分类管理弹窗与两处分类下拉，停用分类编辑兼容；提供 SQL 升级脚本；新增 23 个回归用例，应用级测试增至 113 个 |

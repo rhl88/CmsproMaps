@@ -3,6 +3,7 @@
 namespace App\Apps\CmsproMaps\Controllers\Admin;
 
 use App\Apps\CmsproMaps\Models\MapMarker;
+use App\Apps\CmsproMaps\Services\CategoryService;
 use App\Apps\CmsproMaps\Services\MapService;
 use App\Apps\CmsproMaps\Services\MarkerService;
 use App\Http\Controllers\Controller;
@@ -14,7 +15,8 @@ class MarkerController extends Controller
 {
     public function __construct(
         private MarkerService $markers,
-        private MapService $map
+        private MapService $map,
+        private CategoryService $categories
     ) {
     }
 
@@ -24,7 +26,9 @@ class MarkerController extends Controller
             return $denied;
         }
 
-        return view('cmspro.maps::Admin.markers.index');
+        return view('cmspro.maps::Admin.markers.index', [
+            'categories' => $this->categories->options(),
+        ]);
     }
 
     /** 地图预览页：按当前厂商渲染全部启用点位。 */
@@ -46,8 +50,10 @@ class MarkerController extends Controller
         }
 
         return view('cmspro.maps::Admin.markers.form', [
-            'id'        => 0,
-            'mapConfig' => $this->map->renderConfig(['height' => '280px', 'markers' => []]),
+            'id'                 => 0,
+            'mapConfig'          => $this->map->renderConfig(['height' => '280px', 'markers' => []]),
+            'categories'         => $this->categoryOptions(),
+            'selectedCategoryId' => 0,
         ]);
     }
 
@@ -63,8 +69,10 @@ class MarkerController extends Controller
         }
 
         return view('cmspro.maps::Admin.markers.form', [
-            'id'        => $marker->id,
-            'mapConfig' => $this->map->renderConfig(['height' => '280px', 'markers' => []]),
+            'id'                 => $marker->id,
+            'mapConfig'          => $this->map->renderConfig(['height' => '280px', 'markers' => []]),
+            'categories'         => $this->categoryOptions($marker),
+            'selectedCategoryId' => (int) ($marker->category_id ?? 0),
         ]);
     }
 
@@ -172,6 +180,34 @@ class MarkerController extends Controller
         MapMarker::whereIn('id', $ids)->delete();
 
         return response()->json(ApiResponse::success(['count' => count($ids)], '删除成功'));
+    }
+
+    /**
+     * 表单分类下拉选项：启用分类 + 当前标注所属分类。
+     *
+     * 分类被停用后仍在编辑页保留，避免打开旧标注时下拉无匹配项、保存时误清空分类。
+     */
+    private function categoryOptions(?MapMarker $marker = null): array
+    {
+        $options = $this->categories->options();
+        $categoryId = $marker ? (int) ($marker->category_id ?? 0) : 0;
+        if ($categoryId <= 0) {
+            return $options;
+        }
+
+        foreach ($options as $option) {
+            if ((int) $option['id'] === $categoryId) {
+                return $options;
+            }
+        }
+
+        $name = trim((string) ($marker->category ?? ''));
+        $options[] = [
+            'id'   => $categoryId,
+            'name' => ($name === '' ? '分类#' . $categoryId : $name) . '（已停用）',
+        ];
+
+        return $options;
     }
 
     /** 无权限时返回 403（API 返回统一 JSON 错误码），有权限返回 null。 */

@@ -31,8 +31,19 @@
             <div class="layui-input-block"><input type="text" name="title" id="title" lay-verify="required" autocomplete="off" class="layui-input" maxlength="120" placeholder="请输入标注名称"></div>
         </div>
         <div class="layui-form-item">
-            <label class="layui-form-label" for="category">分类</label>
-            <div class="layui-input-block"><input type="text" name="category" id="category" autocomplete="off" class="layui-input" maxlength="50" placeholder="请输入分类"></div>
+            <label class="layui-form-label" for="category_id">分类</label>
+            <div class="layui-input-block">
+                <select name="category_id" id="category_id" aria-label="分类">
+                    <option value="">请选择分类</option>
+                    @foreach ($categories as $category)
+                        @if ((int) $category['id'] === (int) $selectedCategoryId)
+                            <option value="{{ $category['id'] }}" selected>{{ $category['name'] }}</option>
+                        @else
+                            <option value="{{ $category['id'] }}">{{ $category['name'] }}</option>
+                        @endif
+                    @endforeach
+                </select>
+            </div>
         </div>
         <div class="layui-form-item">
             <label class="layui-form-label" for="lng">经度 <span class="cmspro-maps-required" aria-hidden="true">*</span></label>

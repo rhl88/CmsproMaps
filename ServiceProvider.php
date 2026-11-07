@@ -2,6 +2,7 @@
 
 namespace App\Apps\CmsproMaps;
 
+use App\Apps\CmsproMaps\Services\CategoryService;
 use App\Apps\CmsproMaps\Services\GeocodeService;
 use App\Apps\CmsproMaps\Services\MapService;
 use App\Apps\CmsproMaps\Services\MarkerService;
@@ -50,6 +51,7 @@ class ServiceProvider extends BaseServiceProvider
         );
 
         $this->app->singleton(SettingService::class);
+        $this->app->singleton(CategoryService::class);
         $this->app->singleton(MapService::class);
         $this->app->singleton(MarkerService::class);
         $this->app->singleton(GeocodeService::class);

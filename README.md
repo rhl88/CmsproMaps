@@ -3,8 +3,8 @@
 | 项目 | 内容 |
 |------|------|
 | 应用 ID | `cmspro.maps` |
-| 文档版本 | 1.0.3 |
-| 应用版本 | 1.0.3 |
+| 文档版本 | 1.0.4 |
+| 应用版本 | 1.0.4 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 官方地址 | https://www.cmspro.cn/apps/cmspro.maps |
 
@@ -32,15 +32,16 @@ CmsproMaps/
 ├── Config/maps.php        # 默认配置（密钥默认值为空）
 ├── Routes/                # admin / user / home / home-api 四端路由
 ├── Controllers/           # Admin / User / Home / HomeApi 控制器
-├── Services/              # MapService、MarkerService、SettingService、
+├── Services/              # MapService、MarkerService、CategoryService、SettingService、
 │                          # GeocodeService、CoordinateConverter、MapProvider
-├── Models/MapMarker.php   # 标注模型，时间统一 Y-m-d H:i:s
-├── Migrations/            # 幂等建表迁移 app_cmspro_maps_markers
-├── Views/                 # Admin / User / Home / Components 视图
+├── Models/                # MapMarker 标注模型、MapCategory 分类模型，时间统一 Y-m-d H:i:s
+├── Migrations/            # 幂等迁移：标注表、分类表与 category_id 关联列
+├── sql/                   # MySQL / MariaDB 升级 SQL（含数据验证与回滚）
+├── Views/                 # Admin（markers / categories / settings）/ User / Home / Components
 ├── Assets/                # js/cmspro-maps.js 统一组件、css 统一样式
 ├── Http/Middleware/       # ForceJsonResponse：API 分组强制 JSON 响应
 ├── Views/Home/maps/       # 前台视图按功能模块分目录
-├── Tests/                 # 应用级测试（单元、功能、页面渲染、扩展钩子、验收回归）
+├── Tests/                 # 应用级测试（单元、功能、页面渲染、扩展钩子、验收回归、分类回归）
 ├── .exportignore          # 发布排除清单（.git/、Tests/、运行产物）
 └── doc/                   # 三类应用文档
 ```
@@ -56,7 +57,7 @@ CmsproMaps/
 在框架根目录 `code/` 下执行：
 
 ```bash
-# 应用级测试：90 passed（258 assertions）
+# 应用级测试：113 passed（360 assertions）
 php artisan test app/Apps/CmsproMaps/Tests
 
 # 框架全量回归：341 passed（1052 assertions）
@@ -77,3 +78,4 @@ php artisan test
 | 1.0.1 | 2026-11-06 | 六维度验收整改与回归测试、文档同步；详见特性清单第十二、十三章 |
 | 1.0.2 | 2026-11-07 | 设置页密钥改为文本框明文回显，撤销 A06 例外；新增 7 个回归用例 |
 | 1.0.3 | 2026-11-07 | 后台标注列表名称链接到前台单点位页；新增 5 个回归用例 |
+| 1.0.4 | 2026-11-07 | 分类实体化与分类管理弹窗：新建分类表与关联列、存量自动导入、改名同步 / 删除拦截、筛选 ID 与名称兼容；搜索与表单改分类下拉、弹窗关闭联动刷新；提供 SQL 升级脚本；新增 23 个回归用例 |

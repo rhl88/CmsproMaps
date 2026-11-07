@@ -13,16 +13,21 @@ use InvalidArgumentException;
  *
  * Controller / 钩子 / 其他应用均可能调用，故 Service 层自带验证兜底，
  * 避免未校验数据直达数据库触发 500。
+ *
+ * 分类以 category_id 关联 MapCategory，category 列保留名称快照；
+ * 筛选参数同时兼容分类 ID 与分类名称，保证既有前台接口不被破坏。
  */
 class MarkerService
 {
     private const STRING_FIELDS = [
-        'title', 'category', 'address', 'contact', 'phone', 'image',
+        'title', 'address', 'contact', 'phone', 'image',
         'summary', 'link_url', 'icon', 'color', 'extra', 'source_app', 'source_key',
     ];
 
-    public function __construct(private HookManager $hooks)
-    {
+    public function __construct(
+        private HookManager $hooks,
+        private CategoryService $categories
+    ) {
     }
 
     /** 后台分页列表。 */
@@ -100,6 +105,11 @@ class MarkerService
             return '状态值无效';
         }
 
+        if (array_key_exists('category_id', $data) && (int) ($data['category_id'] ?? 0) > 0
+            && $this->categories->nameOf((int) $data['category_id']) === '') {
+            return '所选分类不存在';
+        }
+
         $link = trim((string) ($data['link_url'] ?? ''));
         if ($link !== '' && ! preg_match('#^https?://#i', $link)) {
             return '跳转链接必须以 http:// 或 https:// 开头';
@@ -117,6 +127,17 @@ class MarkerService
             if (array_key_exists($field, $data)) {
                 $out[$field] = trim((string) ($data[$field] ?? ''));
             }
+        }
+
+        // 分类：新表单提交 category_id；兼容扩展应用只传 category 名称的既有写法
+        if (array_key_exists('category_id', $data)) {
+            $id = (int) ($data['category_id'] ?? 0);
+            $out['category_id'] = $id > 0 ? $id : null;
+            $out['category'] = $id > 0 ? $this->categories->nameOf($id) : '';
+        } elseif (array_key_exists('category', $data)) {
+            $name = trim((string) ($data['category'] ?? ''));
+            $out['category'] = $name;
+            $out['category_id'] = $name === '' ? null : $this->categories->idOfName($name);
         }
 
         foreach (['lng', 'lat'] as $field) {
@@ -146,7 +167,14 @@ class MarkerService
             $query->whereIn('id', array_map('intval', $filters['ids']));
         }
         if (($filters['category'] ?? '') !== '') {
-            $query->ofCategory((string) $filters['category']);
+            $value = (string) $filters['category'];
+            $categoryId = $this->categories->resolveFilterId($value);
+            // 优先按关联 ID 精确筛选；历史孤立名称回退名称快照，保证旧接口不破
+            if ($categoryId !== null) {
+                $query->where('category_id', $categoryId);
+            } else {
+                $query->ofCategory($value);
+            }
         }
         if (($filters['source_app'] ?? '') !== '') {
             $query->ofSource((string) $filters['source_app'], (string) ($filters['source_key'] ?? ''));

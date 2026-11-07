@@ -18,7 +18,7 @@ class MapMarker extends Model
     public const UPDATED_AT = 'update_time';
 
     protected $fillable = [
-        'title', 'category', 'lng', 'lat', 'address', 'contact', 'phone',
+        'title', 'category', 'category_id', 'lng', 'lat', 'address', 'contact', 'phone',
         'image', 'summary', 'link_url', 'icon', 'color', 'extra',
         'status', 'sort', 'user_id', 'source_app', 'source_key',
     ];
@@ -29,6 +29,7 @@ class MapMarker extends Model
         'status'      => 'integer',
         'sort'        => 'integer',
         'user_id'     => 'integer',
+        'category_id' => 'integer',
         'create_time' => 'datetime:Y-m-d H:i:s',
         'update_time' => 'datetime:Y-m-d H:i:s',
     ];

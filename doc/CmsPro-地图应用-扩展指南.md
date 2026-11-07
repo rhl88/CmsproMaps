@@ -1,8 +1,8 @@
 # CmsPro 地图应用扩展指南
 
-> 版本：1.0.3 | 更新日期：2026-11-07
-> 应用版本：1.0.3 | 应用 ID：`cmspro.maps`
-> 适用应用：CmsproMaps v1.0.3+
+> 版本：1.0.4 | 更新日期：2026-11-07
+> 应用版本：1.0.4 | 应用 ID：`cmspro.maps`
+> 适用应用：CmsproMaps v1.0.4+
 
 ---
 
@@ -72,6 +72,8 @@ $config = app(MapService::class)->renderConfig([
 | `validate()` | `validate(array $data, ?MapMarker $existing = null): ?string` | 返回面向用户的错误文案，无错误返回 `null` |
 | `normalize()` | `normalize(array $data, ?MapMarker $existing = null): array` | 空值规范化，避免 `null` 写入 NOT NULL 列 |
 
+**分类字段（1.0.4 起）**：写标注优先传 `category_id`（分类表主键），Service 会同步写入 `category` 名称快照；只传 `category` 名称的既有调用方仍然可用，Service 会自动解析成关联 ID。查询筛选的 `category` 同时接受分类 ID 与分类名称，无法解析时按名称快照回退，旧接口无需改动。分类改名会同步刷新所有关联标注的快照；删除前若仍被引用会返回错误文案。
+
 其他应用可以把自己的业务点位写入本应用，用 `source_app` + `source_key` 建立归属：
 
 ```php
@@ -112,6 +114,7 @@ $rows = app(MarkerService::class)->findEnabled([
 | `CoordinateConverter` | `assertValid()`、`outOfChina()`、`wgs84ToGcj02()`、`gcj02ToWgs84()`、`gcj02ToBd09()`、`bd09ToGcj02()`、`forProvider()` |
 | `MapProvider` | `all()`、`isValid()`、`assertValid()`、`coordinateSystem()`、`sdkUrl()`、`securityConfig()`、`webApiUrl()`、`buildParams()`、`parse()` |
 | `SettingService` | `get()`、`set()`、`forget()`、`isConfigured()`、`frontendKey()`、`securityCode()`、`serverKey()`、`publicConfig()` |
+| `CategoryService` | `options()`、`paginate()`、`find()`、`create()`、`update()`、`delete()`、`importLegacyCategories()`、`nameOf()`、`idOfName()`、`resolveFilterId()` |
 
 坐标统一示例：
 
@@ -121,6 +124,37 @@ use App\Apps\CmsproMaps\Services\CoordinateConverter;
 // 设备采集的 WGS-84 坐标，转为百度底图可用的 BD-09
 $point = CoordinateConverter::forProvider(116.397428, 39.90923, 'baidu', 'wgs84');
 ```
+
+### 3.5 CategoryService（标注分类服务，1.0.4 起）
+
+`App\Apps\CmsproMaps\Services\CategoryService`，分类表 `app_cmspro_maps_categories`。
+
+| 方法 | 签名 | 说明 |
+|------|------|------|
+| `options()` | `options(): array` | 仅启用分类的 `[{id, name}]`，按排序值倒序，供下拉使用 |
+| `paginate()` | `paginate(array $filters = [], int $perPage = 15): LengthAwarePaginator` | 后台分类列表，附带 `markers_count` 引用计数 |
+| `create()` | `create(array $data): MapCategory` | 名称必填、最长 50 字符且全表唯一 |
+| `update()` | `update(MapCategory $category, array $data): MapCategory` | 改名时在事务内同步刷新关联标注的名称快照 |
+| `delete()` | `delete(MapCategory $category): void` | 仍被标注引用时抛出 `InvalidArgumentException`，文案含引用数量 |
+| `importLegacyCategories()` | `importLegacyCategories(): int` | 存量 `category` 名称去重建类并回填 `category_id`，幂等 |
+| `resolveFilterId()` | `resolveFilterId(string $value): ?int` | 把筛选参数（ID 或名称）解析为分类 ID，无法解析返回 `null` |
+
+```php
+use App\Apps\CmsproMaps\Services\CategoryService;
+
+$categories = app(CategoryService::class);
+$category   = $categories->create(['name' => '门店', 'sort' => 5, 'status' => 1]);
+
+// 与 MarkerService 配合：只需传分类 ID，名称快照由 Service 维护
+app(\App\Apps\CmsproMaps\Services\MarkerService::class)->create([
+    'title'       => 'XX 门店',
+    'lng'         => 116.397428,
+    'lat'         => 39.90923,
+    'category_id' => $category->id,
+]);
+```
+
+分类管理复用 `cmspro.maps.marker.view/create/update/delete` 四个权限码，不新增 manifest 权限声明。
 
 ## 四、钩子扩展点
 
@@ -218,7 +252,7 @@ app(HookManager::class)->registerAction(
 | `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标 |
 | `CmsproMaps.toInternal(lng, lat, provider)` | 把厂商坐标转换为 GCJ-02 |
 | `CmsproMaps.toast(message, type)` | 页面级轻提示，`type` 可取 `info` / `success` / `danger` / `warning`，复用页面内的 `aria-live` 容器 |
-| `CmsproMaps.version` | 组件版本号，当前 `1.0.3` |
+| `CmsproMaps.version` | 组件版本号，当前 `1.0.4` |
 
 自动初始化：给容器加 `data-cmspro-maps` 属性，并通过 `window.CMSPRO_MAPS_CONFIG` 或 `data-config`（JSON 字符串）传入配置即可，组件在 `DOMContentLoaded` 时自动调用 `init()`。
 
@@ -262,7 +296,9 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `id` | bigint | 主键 |
-| `title` / `category` | string | 标注名称 / 分类 |
+| `title` | string | 标注名称 |
+| `category_id` | bigint nullable | 关联 `app_cmspro_maps_categories.id`，1.0.4 起新增；写入时优先传此字段 |
+| `category` | string | 分类名称快照，兼容旧调用方；分类改名时由 `CategoryService` 同步刷新 |
 | `lng` / `lat` | decimal(10,6) | GCJ-02 经纬度 |
 | `address` / `contact` / `phone` | string | 地址 / 联系人 / 电话 |
 | `image` / `summary` / `link_url` / `extra` | string | 信息窗内容 |
@@ -274,6 +310,8 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 | `create_time` / `update_time` | timestamp | 输出格式统一 `Y-m-d H:i:s` |
 
 可用作用域：`enabled()`、`ofCategory()`、`ofUser()`、`ofSource()`。
+
+分类模型 `App\Apps\CmsproMaps\Models\MapCategory`，表名 `app_cmspro_maps_categories`，字段：`id`、`name`（唯一，最长 50 字符）、`sort`、`status`（0 禁用 / 1 启用）、`create_time`、`update_time`；`markers()` 为一对多关联，用于引用计数与删除拦截。
 
 ## 十、注意事项
 
@@ -287,6 +325,7 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 8. **测试落点**：其他应用针对本应用写的测试应放在自己应用的 `Tests/` 目录，不要放入框架 `tests/`。
 9. **配置写入**：需要修改本应用配置时请走 `SettingService::set()`，键必须在 `ALLOWED_KEYS` 白名单内；直接写 `config_items` 表会绕过密钥加密与缓存清理。
 10. **分页参数**：后台与用户端列表接口的分页参数为 `per_page`（Layui `limitName` 同名）；公开点位接口的 `limit` 表示取数上限，两者语义不同，不要混用。
+11. **分类字段**：1.0.4 起新增写入标注请传 `category_id`，不要同时传 `category_id` 与 `category`（`category_id` 优先，名称快照会被覆盖）；直接改 `category` 列会绕过快照同步逻辑，请通过 `CategoryService::update()` 改名。
 
 ## 十一、版本与更新日志
 
@@ -296,3 +335,4 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 | 1.0.1 | 2026-11-06 | 开发团队 | 六维度验收整改：新增 `CmsproMaps.toast()`、骨架屏与 SDK 加载失败提示；全部 API 强制 JSON 响应；配置写入白名单。四类扩展接口的方法签名与行为保持不变 |
 | 1.0.2 | 2026-11-07 | 开发团队 | 设置页密钥改为文本框明文回显（落库仍加密），清空并保存即删除密钥；组件版本号同步 1.0.2。四类扩展接口的方法签名与行为保持不变 |
 | 1.0.3 | 2026-11-07 | 开发团队 | 后台标注列表名称新增前台单点位页链接；组件版本号同步 1.0.3。四类扩展接口的方法签名与行为保持不变 |
+| 1.0.4 | 2026-11-07 | 开发团队 | 新增 `CategoryService` 与分类表；`MarkerService` 支持 `category_id` 写入并兼容旧的 `category` 名称写法，筛选 ID / 名称双向兼容；组件版本号同步 1.0.4。四类扩展接口的既有方法签名与行为保持不变 |
