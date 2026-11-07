@@ -21,6 +21,16 @@
         .key-status { color: var(--cmspro-maps-success); font-size: 12px; }
         .key-missing { color: var(--cmspro-maps-warning); font-size: 12px; }
         .config-tips { color: var(--cmspro-maps-text); font-size: 12px; line-height: 1.7; }
+
+        /* Tab 分组：三组配置项共用同一个 form，保存时整表收集 */
+        .settings-tab { background: #fff; border: 1px solid var(--cmspro-maps-border); border-radius: var(--cmspro-maps-radius); overflow: hidden; }
+        .settings-tab > .layui-tab-title { background: var(--cmspro-maps-bg); border-bottom: 1px solid var(--cmspro-maps-border); padding-left: 5px; }
+        .settings-tab > .layui-tab-title li { min-width: 0; }
+        .settings-tab > .layui-tab-title li i { margin-right: 5px; }
+        .settings-tab .layui-tab-content { padding: 20px 15px; }
+        .settings-tab .layui-tab-item .layui-form-item:last-child { margin-bottom: 0; }
+        /* 每个面板顶部的一行说明，替代原先的 card-header */
+        .tab-note { color: var(--cmspro-maps-text); font-size: 12px; line-height: 1.7; padding: 0 0 15px 110px; margin-bottom: 15px; border-bottom: 1px dashed var(--cmspro-maps-border); }
     </style>
     @include('admin.partials.permission-script')
 </head>
@@ -32,117 +42,121 @@
         </div>
 
         <div class="layui-col-md12">
-            <div class="layui-card">
-                <div class="layui-card-header"><i class="fa fa-map" aria-hidden="true"></i> 地图厂商</div>
-                <div class="layui-card-body">
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="provider">默认厂商</label>
-                        <div class="layui-input-block">
-                            <select name="provider" id="provider">
-                                <option value="tencent" @selected(($values['provider'] ?? '') === 'tencent')>腾讯地图</option>
-                                <option value="amap" @selected(($values['provider'] ?? '') === 'amap')>高德地图</option>
-                                <option value="baidu" @selected(($values['provider'] ?? '') === 'baidu')>百度地图</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="tencent_js_key">腾讯 JS Key</label>
-                        <div class="layui-input-block">
-                            <input type="text" name="tencent_js_key" id="tencent_js_key" value="{{ $values['tencent_js_key'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入腾讯 JS Key">
-                            <div class="config-tips">
-                                @if ($hasKeys['tencent_js_key'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
-                                申请入口：lbs.qq.com → 控制台 → 创建应用 → 添加 Key（勾选 Web端 JavaScript GL）。请配置 Referer 域名白名单。
-                            </div>
-                        </div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="amap_js_key">高德 JS Key</label>
-                        <div class="layui-input-block">
-                            <input type="text" name="amap_js_key" id="amap_js_key" value="{{ $values['amap_js_key'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入高德 JS Key">
-                            <div class="config-tips">
-                                @if ($hasKeys['amap_js_key'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
-                                申请入口：lbs.amap.com → 控制台 → 应用类型选「Web端(JS API)」。
-                            </div>
-                        </div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="amap_security_code">高德安全密钥</label>
-                        <div class="layui-input-block">
-                            <input type="text" name="amap_security_code" id="amap_security_code" value="{{ $values['amap_security_code'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入 securityJsCode">
-                            <div class="config-tips">
-                                @if ($hasKeys['amap_security_code'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
-                                商业用途建议改用后端代理转发，避免前端明文暴露安全密钥。
-                            </div>
-                        </div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="baidu_js_ak">百度 JS AK</label>
-                        <div class="layui-input-block">
-                            <input type="text" name="baidu_js_ak" id="baidu_js_ak" value="{{ $values['baidu_js_ak'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入百度 JS AK">
-                            <div class="config-tips">
-                                @if ($hasKeys['baidu_js_ak'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
-                                申请入口：lbsyun.baidu.com → 控制台 → 应用类型选「浏览器端」并开启 JavaScript GL。
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+            <div class="layui-tab layui-tab-brief settings-tab" lay-filter="settingsTab">
+                <ul class="layui-tab-title">
+                    <li class="layui-this"><i class="fa fa-map" aria-hidden="true"></i>地图厂商</li>
+                    <li><i class="fa fa-crosshairs" aria-hidden="true"></i>默认视图</li>
+                    <li><i class="fa fa-server" aria-hidden="true"></i>服务端 Web API 代理</li>
+                </ul>
+                <div class="layui-tab-content">
 
-        <div class="layui-col-md12">
-            <div class="layui-card">
-                <div class="layui-card-header"><i class="fa fa-crosshairs" aria-hidden="true"></i> 默认视图</div>
-                <div class="layui-card-body">
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="default_lng">中心点经纬度</label>
-                        <div class="layui-input-inline" style="width:150px;"><input type="text" name="default_lng" id="default_lng" value="{{ $values['default_lng'] ?? '' }}" class="layui-input" autocomplete="off"></div>
-                        <div class="layui-input-inline" style="width:150px;"><input type="text" name="default_lat" id="default_lat" aria-label="中心点纬度" value="{{ $values['default_lat'] ?? '' }}" class="layui-input" autocomplete="off"></div>
-                        <div class="layui-form-mid layui-word-aux">GCJ-02 坐标</div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="default_zoom">缩放级别</label>
-                        <div class="layui-input-block"><input type="number" name="default_zoom" id="default_zoom" value="{{ $values['default_zoom'] ?? '12' }}" class="layui-input" style="width:150px;"></div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="access_path">前台路径前缀</label>
-                        <div class="layui-input-block"><input type="text" name="access_path" id="access_path" value="{{ $values['access_path'] ?? '' }}" class="layui-input" autocomplete="off"></div>
-                    </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="allow_embed">允许 iframe 嵌入</label>
-                        <div class="layui-input-block"><input type="checkbox" name="allow_embed" id="allow_embed" value="1" lay-skin="switch" @checked(($values['allow_embed'] ?? '1') === '1')></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="layui-col-md12">
-            <div class="layui-card">
-                <div class="layui-card-header"><i class="fa fa-server" aria-hidden="true"></i> 服务端 Web API 代理</div>
-                <div class="layui-card-body">
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="server_api_enabled">启用代理</label>
-                        <div class="layui-input-block"><input type="checkbox" name="server_api_enabled" id="server_api_enabled" value="1" lay-skin="switch" @checked(($values['server_api_enabled'] ?? '0') === '1')></div>
-                    </div>
-                    @foreach (['tencent_server_key' => '腾讯 WebService Key', 'amap_server_key' => '高德 Web服务 Key', 'baidu_server_ak' => '百度 Web服务 AK'] as $key => $label)
+                    {{-- ========== Tab 1：地图厂商（provider + 4 个前端密钥） ========== --}}
+                    <div class="layui-tab-item layui-show">
+                        <div class="tab-note">选择本次使用的底图厂商，并填入该厂商的前端 JS SDK 密钥。三家密钥可并存，切换厂商时无需重新申请。</div>
                         <div class="layui-form-item">
-                            <label class="layui-form-label" for="{{ $key }}">{{ $label }}</label>
+                            <label class="layui-form-label" for="provider">默认厂商</label>
                             <div class="layui-input-block">
-                                <input type="text" name="{{ $key }}" id="{{ $key }}" value="{{ $values[$key] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入{{ $label }}">
+                                <select name="provider" id="provider">
+                                    <option value="tencent" @selected(($values['provider'] ?? '') === 'tencent')>腾讯地图</option>
+                                    <option value="amap" @selected(($values['provider'] ?? '') === 'amap')>高德地图</option>
+                                    <option value="baidu" @selected(($values['provider'] ?? '') === 'baidu')>百度地图</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="tencent_js_key">腾讯 JS Key</label>
+                            <div class="layui-input-block">
+                                <input type="text" name="tencent_js_key" id="tencent_js_key" value="{{ $values['tencent_js_key'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入腾讯 JS Key">
                                 <div class="config-tips">
-                                    @if ($hasKeys[$key] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
-                                    请到对应开放平台申请「Web服务」类型的密钥。
+                                    @if ($hasKeys['tencent_js_key'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
+                                    申请入口：lbs.qq.com → 控制台 → 创建应用 → 添加 Key（勾选 Web端 JavaScript GL）。请配置 Referer 域名白名单。
                                 </div>
                             </div>
                         </div>
-                    @endforeach
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="http_timeout">超时（秒）</label>
-                        <div class="layui-input-block"><input type="number" name="http_timeout" id="http_timeout" value="{{ $values['http_timeout'] ?? '5' }}" class="layui-input" style="width:150px;"></div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="amap_js_key">高德 JS Key</label>
+                            <div class="layui-input-block">
+                                <input type="text" name="amap_js_key" id="amap_js_key" value="{{ $values['amap_js_key'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入高德 JS Key">
+                                <div class="config-tips">
+                                    @if ($hasKeys['amap_js_key'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
+                                    申请入口：lbs.amap.com → 控制台 → 应用类型选「Web端(JS API)」。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="amap_security_code">高德安全密钥</label>
+                            <div class="layui-input-block">
+                                <input type="text" name="amap_security_code" id="amap_security_code" value="{{ $values['amap_security_code'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入 securityJsCode">
+                                <div class="config-tips">
+                                    @if ($hasKeys['amap_security_code'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
+                                    商业用途建议改用后端代理转发，避免前端明文暴露安全密钥。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="baidu_js_ak">百度 JS AK</label>
+                            <div class="layui-input-block">
+                                <input type="text" name="baidu_js_ak" id="baidu_js_ak" value="{{ $values['baidu_js_ak'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入百度 JS AK">
+                                <div class="config-tips">
+                                    @if ($hasKeys['baidu_js_ak'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
+                                    申请入口：lbsyun.baidu.com → 控制台 → 应用类型选「浏览器端」并开启 JavaScript GL。
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="layui-form-item">
-                        <label class="layui-form-label" for="enable_hook_log">记录扩展钩子日志</label>
-                        <div class="layui-input-block"><input type="checkbox" name="enable_hook_log" id="enable_hook_log" value="1" lay-skin="switch" @checked(($values['enable_hook_log'] ?? '0') === '1')></div>
+
+                    {{-- ========== Tab 2：默认视图（中心点 / 缩放 / 前台路径 / 嵌入开关） ========== --}}
+                    <div class="layui-tab-item">
+                        <div class="tab-note">前台展示页与后台选点区的初始视图参数。修改「前台路径前缀」后保存会自动清理路由缓存，即刻生效。</div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="default_lng">中心点经纬度</label>
+                            <div class="layui-input-inline" style="width:150px;"><input type="text" name="default_lng" id="default_lng" value="{{ $values['default_lng'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="经度"></div>
+                            <div class="layui-input-inline" style="width:150px;"><input type="text" name="default_lat" id="default_lat" aria-label="中心点纬度" value="{{ $values['default_lat'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="纬度"></div>
+                            <div class="layui-form-mid layui-word-aux">GCJ-02 坐标</div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="default_zoom">缩放级别</label>
+                            <div class="layui-input-block"><input type="number" name="default_zoom" id="default_zoom" value="{{ $values['default_zoom'] ?? '12' }}" class="layui-input" style="width:150px;"></div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="access_path">前台路径前缀</label>
+                            <div class="layui-input-block"><input type="text" name="access_path" id="access_path" value="{{ $values['access_path'] ?? '' }}" class="layui-input" autocomplete="off"></div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="allow_embed">允许 iframe 嵌入</label>
+                            <div class="layui-input-block"><input type="checkbox" name="allow_embed" id="allow_embed" value="1" lay-skin="switch" @checked(($values['allow_embed'] ?? '1') === '1')></div>
+                        </div>
                     </div>
+
+                    {{-- ========== Tab 3：服务端 Web API 代理（开关 + 3 个服务端密钥 + 超时 + 钩子日志） ========== --}}
+                    <div class="layui-tab-item">
+                        <div class="tab-note">开启后由后端代理地理编码 / 逆地理编码请求，需另填对应厂商「Web服务」类型的密钥。服务端密钥不会下发到前端。</div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="server_api_enabled">启用代理</label>
+                            <div class="layui-input-block"><input type="checkbox" name="server_api_enabled" id="server_api_enabled" value="1" lay-skin="switch" @checked(($values['server_api_enabled'] ?? '0') === '1')></div>
+                        </div>
+                        @foreach (['tencent_server_key' => '腾讯 WebService Key', 'amap_server_key' => '高德 Web服务 Key', 'baidu_server_ak' => '百度 Web服务 AK'] as $key => $label)
+                            <div class="layui-form-item">
+                                <label class="layui-form-label" for="{{ $key }}">{{ $label }}</label>
+                                <div class="layui-input-block">
+                                    <input type="text" name="{{ $key }}" id="{{ $key }}" value="{{ $values[$key] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入{{ $label }}">
+                                    <div class="config-tips">
+                                        @if ($hasKeys[$key] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
+                                        请到对应开放平台申请「Web服务」类型的密钥。
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="http_timeout">超时（秒）</label>
+                            <div class="layui-input-block"><input type="number" name="http_timeout" id="http_timeout" value="{{ $values['http_timeout'] ?? '5' }}" class="layui-input" style="width:150px;"></div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="enable_hook_log">记录扩展钩子日志</label>
+                            <div class="layui-input-block"><input type="checkbox" name="enable_hook_log" id="enable_hook_log" value="1" lay-skin="switch" @checked(($values['enable_hook_log'] ?? '0') === '1')></div>
+                        </div>
+                    </div>
+
                 </div>
             </div>
         </div>
@@ -157,10 +171,17 @@
 <script src="{{ asset('CmsProUi/component/layui/layui.js') }}"></script>
 <script src="{{ asset('CmsProUi/component/pear/pear.js') }}"></script>
 <script>
-layui.use(['form', 'layer', 'jquery'], function () {
+layui.use(['form', 'element', 'layer', 'jquery'], function () {
     var $ = layui.jquery;
+    var form = layui.form;
+    var element = layui.element;
     var layer = layui.layer;
     var submitting = false;
+
+    // 隐藏面板内的 select / switch 首次渲染时宽度取不到，切到该面板后重渲染一次
+    element.on('tab(settingsTab)', function () {
+        form.render(null, 'settingForm');
+    });
 
     /** 解析后端 message；401 已由 statusCode 处理，避免重复弹窗。 */
     function showError(xhr) {
@@ -182,6 +203,7 @@ layui.use(['form', 'layer', 'jquery'], function () {
         if (submitting) { return false; }
         submitting = true;
         var loadIndex = layer.load(2);
+        // data.field 取自整个 form，三个 Tab 面板的字段一并收集，不存在漏交
         var payload = data.field;
 
         // 开关未勾选时不会被 serialize 收集，按 :checked 显式转 '1'/'0'
