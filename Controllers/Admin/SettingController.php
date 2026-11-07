@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Artisan;
 /**
  * 后台 · 应用设置
  *
- * 密钥由使用者自行到各开放平台申请后填入，页面不回显已保存的明文密钥；
- * 密码框留空表示不修改已配置的密钥。
+ * 密钥由使用者自行到各开放平台申请后填入，落库使用 Crypt 加密；
+ * 设置页按开发文档 12A.5 明文回显已配置值，清空文本框并保存即删除该密钥。
  */
 class SettingController extends Controller
 {
@@ -30,8 +30,9 @@ class SettingController extends Controller
         $values = [];
         $hasKeys = [];
         foreach (SettingService::ALLOWED_KEYS as $key) {
+            // get() 自动解密敏感项，按开发文档 12A.5 在文本框直接明文回显
             $value = (string) $this->settings->get($key, '');
-            $values[$key] = in_array($key, SettingService::ENCRYPTED_CODES, true) ? '' : $value;
+            $values[$key] = $value;
             if (in_array($key, SettingService::ENCRYPTED_CODES, true)) {
                 $hasKeys[$key] = $value !== '';
             }
@@ -50,14 +51,8 @@ class SettingController extends Controller
         }
 
         // 仅接收白名单内的配置项，禁止 $request->all() 带入任意字段
+        // 文本框明文回显，提交空值即表示删除该密钥
         $data = $request->only(SettingService::ALLOWED_KEYS);
-
-        // 密码框留空 = 保留原有密钥，避免误清空
-        foreach (SettingService::ENCRYPTED_CODES as $key) {
-            if (array_key_exists($key, $data) && trim((string) $data[$key]) === '') {
-                unset($data[$key]);
-            }
-        }
 
         if (isset($data['provider']) && ! MapProvider::isValid((string) $data['provider'])) {
             return response()->json(ApiResponse::error(40001, '不支持的地图厂商'));

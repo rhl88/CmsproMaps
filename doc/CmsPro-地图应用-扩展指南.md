@@ -1,8 +1,8 @@
 # CmsPro 地图应用扩展指南
 
-> 版本：1.0.1 | 更新日期：2026-11-06
-> 应用版本：1.0.1 | 应用 ID：`cmspro.maps`
-> 适用应用：CmsproMaps v1.0.1+
+> 版本：1.0.2 | 更新日期：2026-11-07
+> 应用版本：1.0.2 | 应用 ID：`cmspro.maps`
+> 适用应用：CmsproMaps v1.0.2+
 
 ---
 
@@ -218,7 +218,7 @@ app(HookManager::class)->registerAction(
 | `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标 |
 | `CmsproMaps.toInternal(lng, lat, provider)` | 把厂商坐标转换为 GCJ-02 |
 | `CmsproMaps.toast(message, type)` | 页面级轻提示，`type` 可取 `info` / `success` / `danger` / `warning`，复用页面内的 `aria-live` 容器 |
-| `CmsproMaps.version` | 组件版本号，当前 `1.0.1` |
+| `CmsproMaps.version` | 组件版本号，当前 `1.0.2` |
 
 自动初始化：给容器加 `data-cmspro-maps` 属性，并通过 `window.CMSPRO_MAPS_CONFIG` 或 `data-config`（JSON 字符串）传入配置即可，组件在 `DOMContentLoaded` 时自动调用 `init()`。
 
@@ -281,7 +281,7 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 2. **钩子归属**：注册钩子的第 4 参数必须是自己应用的 `app_id`，不要借用 `cmspro.maps`，否则本应用禁用时钩子不会被正确清理。
 3. **坐标系**：写入与入参一律使用 GCJ-02。只有调用底层 `MapProvider` 或直接使用厂商 SDK 时才需要处理 BD-09。
 4. **配置缓存**：通过 `SettingService::set()` 或应用设置页保存配置后会自动清缓存；若直接改 `config_items` 表，需调用 `cmspro_maps_forget_config_cache()`。
-5. **密钥安全**：前端 SDK 密钥必然出现在浏览器中，请配置 Referer 域名白名单；服务端密钥只保存在数据库密文中，不在任何前端响应里回显。
+5. **密钥安全**：前端 SDK 密钥必然出现在浏览器中，请配置 Referer 域名白名单；所有密钥落库使用 `Crypt` 加密，设置页文本框会明文回显已配置值，请收紧「地图-设置管理」权限；公开 API 响应与 `MapService::publicConfig()` 仍不下发任何服务端密钥。
 6. **事务边界**：`cmspro.maps.marker.saved` 在 `create()` / `update()` 完成后触发，回调内的副作用不会随本应用写入一起回滚，请勿在回调内做需要强一致性的操作。
 7. **合规范围**：只允许腾讯、高德、百度三家底图；不得引入境外或不合格瓦片源，不得改绘国界与敏感区域，不得公开他人位置数据。
 8. **测试落点**：其他应用针对本应用写的测试应放在自己应用的 `Tests/` 目录，不要放入框架 `tests/`。
@@ -294,3 +294,4 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 |------|------|--------|------|
 | 1.0.0 | 2026-11-06 | 开发团队 | 初始版本，提供四类扩展接口与四个自定义钩子点 |
 | 1.0.1 | 2026-11-06 | 开发团队 | 六维度验收整改：新增 `CmsproMaps.toast()`、骨架屏与 SDK 加载失败提示；全部 API 强制 JSON 响应；配置写入白名单。四类扩展接口的方法签名与行为保持不变 |
+| 1.0.2 | 2026-11-07 | 开发团队 | 设置页密钥改为文本框明文回显（落库仍加密），清空并保存即删除密钥；组件版本号同步 1.0.2。四类扩展接口的方法签名与行为保持不变 |

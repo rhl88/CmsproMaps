@@ -28,7 +28,7 @@
 <form class="layui-form" lay-filter="settingForm">
     <div class="layui-row layui-col-space15">
         <div class="layui-col-md12">
-            <blockquote class="layui-elem-quote">密钥须由使用者自行到各厂商开放平台申请，本应用不内置任何密钥。密码框留空表示保留已配置的密钥。</blockquote>
+            <blockquote class="layui-elem-quote">密钥须由使用者自行到各厂商开放平台申请，本应用不内置任何密钥。文本框直接显示已配置的密钥；修改时输入新值覆盖保存，清空文本框并保存即删除该密钥。请妥善保管可查看设置页的账号。</blockquote>
         </div>
 
         <div class="layui-col-md12">
@@ -48,7 +48,7 @@
                     <div class="layui-form-item">
                         <label class="layui-form-label" for="tencent_js_key">腾讯 JS Key</label>
                         <div class="layui-input-block">
-                            <input type="password" name="tencent_js_key" id="tencent_js_key" class="layui-input" autocomplete="new-password" placeholder="请输入腾讯 JS Key">
+                            <input type="text" name="tencent_js_key" id="tencent_js_key" value="{{ $values['tencent_js_key'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入腾讯 JS Key">
                             <div class="config-tips">
                                 @if ($hasKeys['tencent_js_key'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
                                 申请入口：lbs.qq.com → 控制台 → 创建应用 → 添加 Key（勾选 Web端 JavaScript GL）。请配置 Referer 域名白名单。
@@ -58,7 +58,7 @@
                     <div class="layui-form-item">
                         <label class="layui-form-label" for="amap_js_key">高德 JS Key</label>
                         <div class="layui-input-block">
-                            <input type="password" name="amap_js_key" id="amap_js_key" class="layui-input" autocomplete="new-password" placeholder="请输入高德 JS Key">
+                            <input type="text" name="amap_js_key" id="amap_js_key" value="{{ $values['amap_js_key'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入高德 JS Key">
                             <div class="config-tips">
                                 @if ($hasKeys['amap_js_key'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
                                 申请入口：lbs.amap.com → 控制台 → 应用类型选「Web端(JS API)」。
@@ -68,7 +68,7 @@
                     <div class="layui-form-item">
                         <label class="layui-form-label" for="amap_security_code">高德安全密钥</label>
                         <div class="layui-input-block">
-                            <input type="password" name="amap_security_code" id="amap_security_code" class="layui-input" autocomplete="new-password" placeholder="请输入 securityJsCode">
+                            <input type="text" name="amap_security_code" id="amap_security_code" value="{{ $values['amap_security_code'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入 securityJsCode">
                             <div class="config-tips">
                                 @if ($hasKeys['amap_security_code'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
                                 商业用途建议改用后端代理转发，避免前端明文暴露安全密钥。
@@ -78,7 +78,7 @@
                     <div class="layui-form-item">
                         <label class="layui-form-label" for="baidu_js_ak">百度 JS AK</label>
                         <div class="layui-input-block">
-                            <input type="password" name="baidu_js_ak" id="baidu_js_ak" class="layui-input" autocomplete="new-password" placeholder="请输入百度 JS AK">
+                            <input type="text" name="baidu_js_ak" id="baidu_js_ak" value="{{ $values['baidu_js_ak'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入百度 JS AK">
                             <div class="config-tips">
                                 @if ($hasKeys['baidu_js_ak'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
                                 申请入口：lbsyun.baidu.com → 控制台 → 应用类型选「浏览器端」并开启 JavaScript GL。
@@ -127,7 +127,7 @@
                         <div class="layui-form-item">
                             <label class="layui-form-label" for="{{ $key }}">{{ $label }}</label>
                             <div class="layui-input-block">
-                                <input type="password" name="{{ $key }}" id="{{ $key }}" class="layui-input" autocomplete="new-password" placeholder="请输入{{ $label }}">
+                                <input type="text" name="{{ $key }}" id="{{ $key }}" value="{{ $values[$key] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入{{ $label }}">
                                 <div class="config-tips">
                                     @if ($hasKeys[$key] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
                                     请到对应开放平台申请「Web服务」类型的密钥。
