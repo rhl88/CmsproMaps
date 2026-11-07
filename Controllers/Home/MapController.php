@@ -23,9 +23,43 @@ class MapController extends Controller
 
     public function show($id)
     {
+        $id = (int) $id;
+        $config = $this->map->renderConfig(['height' => '520px', 'ids' => [$id]]);
+
+        // 图片与跳转链接只允许 http(s)，与前端信息窗 safeUrl() 规则一致；
+        // 在服务端统一净化，保证详情卡片、信息窗与页面注入的配置三处同源
+        foreach ($config['markers'] as &$item) {
+            foreach (['image', 'link_url'] as $field) {
+                if (! preg_match('#^https?://#i', (string) ($item[$field] ?? ''))) {
+                    $item[$field] = '';
+                }
+            }
+        }
+        unset($item);
+
+        // 按 ID 精确取点位：扩展钩子可能向 markers 注入额外数据
+        $marker = null;
+        foreach ($config['markers'] as $item) {
+            if ((string) ($item['id'] ?? '') === (string) $id) {
+                $marker = $item;
+                break;
+            }
+        }
+
+        if ($marker !== null) {
+            // markers 已按目标厂商坐标系转换，与 center 同源，直接赋值避免二次转换
+            $config['center'] = [
+                'lng' => (float) $marker['lng'],
+                'lat' => (float) $marker['lat'],
+            ];
+            $config['autoOpenInfo'] = true;
+        }
+
         return view('cmspro.maps::Home.maps.index', [
-            'title'  => '位置详情',
-            'config' => $this->map->renderConfig(['height' => '520px', 'ids' => [(int) $id]]),
+            'title'    => '位置详情',
+            'config'   => $config,
+            'marker'   => $marker,
+            'isSingle' => true,
         ]);
     }
 

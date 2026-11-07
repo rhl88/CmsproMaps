@@ -13,7 +13,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.6';
+    var VERSION = '1.0.7';
     var SDK_CACHE = {};
     var DEFAULT_MARKER_COLOR = '#1e9fff';
     var BAIDU_CALLBACK = '__cmsproMapsBaiduReady';
@@ -144,7 +144,8 @@
             zoom: Number(config.zoom) || 12,
             markers: Array.isArray(config.markers) ? config.markers : [],
             assetsUrl: config.assetsUrl || '',
-            markersUrl: config.markersUrl || ''
+            markersUrl: config.markersUrl || '',
+            autoOpenInfo: config.autoOpenInfo === true
         };
     }
 
@@ -333,11 +334,17 @@
                 info.setPosition(evt.geometry.position);
                 info.open();
             });
+            if (config.autoOpenInfo && list.length > 0) {
+                info.setContent(infoHtml(list[0]));
+                info.setPosition(geometries[0].position);
+                info.open();
+            }
             return;
         }
 
         if (provider === 'amap') {
             var amapInfo = new api.InfoWindow({ offset: new api.Pixel(0, -34) });
+            var amapFirst = null;
             list.forEach(function (m) {
                 var marker = new api.Marker({
                     position: [m.lng, m.lat],
@@ -345,11 +352,16 @@
                     icon: new api.Icon({ size: new api.Size(26, 34), image: markerSvg(m), imageSize: new api.Size(26, 34) })
                 });
                 map.add(marker);
+                if (amapFirst === null) { amapFirst = { marker: marker, info: m }; }
                 marker.on('click', function () {
                     amapInfo.setContent(infoHtml(m));
                     amapInfo.open(map, marker.getPosition());
                 });
             });
+            if (config.autoOpenInfo && amapFirst !== null) {
+                amapInfo.setContent(infoHtml(amapFirst.info));
+                amapInfo.open(map, amapFirst.marker.getPosition());
+            }
             return;
         }
 
@@ -368,6 +380,13 @@
                 map.openInfoWindow(new api.InfoWindow(infoHtml(m), { width: 260 }), point);
             });
         });
+        if (config.autoOpenInfo && list.length > 0) {
+            var first = list[0];
+            map.openInfoWindow(
+                new api.InfoWindow(infoHtml(first), { width: 260 }),
+                new api.Point(first.lng, first.lat)
+            );
+        }
     }
 
     /** BD-09 → GCJ-02（地图选点后回填内部统一坐标系）。 */
