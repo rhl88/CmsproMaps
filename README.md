@@ -3,8 +3,8 @@
 | 项目 | 内容 |
 |------|------|
 | 应用 ID | `cmspro.maps` |
-| 文档版本 | 1.0.7 |
-| 应用版本 | 1.0.7 |
+| 文档版本 | 1.0.8 |
+| 应用版本 | 1.0.8 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 官方地址 | https://www.cmspro.cn/apps/cmspro.maps |
 
@@ -20,7 +20,21 @@
 
 应用代码不内置任何地图密钥。使用者需到三家开放平台自行申请，并在「地图 → 应用设置」中填写；敏感密钥使用 Laravel `Crypt` 加密存储。仅允许腾讯、高德、百度三家合规底图源。
 
-> 升级提示：覆盖应用文件后必须在后台「应用管理 → 地图 → 升级」执行一次升级，新增迁移才会建表；仅覆盖代码会出现分类表不存在的错误，详见[使用指南](./doc/CmsPro-地图应用-使用指南.md) 3.3 节。1.0.6 / 1.0.7 均为纯前端与厂商适配修复，不涉及数据库变更，但升级后需重新发布 `Assets/` 并强制刷新浏览器（Ctrl+F5），避免旧 `cmspro-maps.js` / `cmspro-maps.css` 被缓存。
+> 升级提示：覆盖应用文件后必须在后台「应用管理 → 地图 → 升级」执行一次升级，新增迁移才会建表；仅覆盖代码会出现分类表不存在的错误，详见[使用指南](./doc/CmsPro-地图应用-使用指南.md) 3.3 节。1.0.6 / 1.0.7 / 1.0.8 均为纯前端与厂商适配修复，不涉及数据库变更，但升级后需重新发布 `Assets/` 并强制刷新浏览器（Ctrl+F5），避免旧 `cmspro-maps.js` / `cmspro-maps.css` 被缓存。
+
+## 应用截图
+
+> 截图来源：[官方应用页 · cmspro.maps](https://www.cmspro.cn/apps/cmspro.maps)（官网标注 v1.0.7）。每次发布与更新必须核对本节截图与官网「应用截图」是否一致，不一致时以官网为准同步更新。
+
+![应用截图 1](https://www.cmspro.cn/uploads/appstore/2026/11/07/58z7FBGXFMP4W9ljvHiVfb3Uquc8O3ftR985ZV8q.png)
+
+![应用截图 2](https://www.cmspro.cn/uploads/appstore/2026/11/07/4Q3OyYhDDOUsIzjAEkGLk4uILjrJTmBLJM7ef3yd.png)
+
+![应用截图 3](https://www.cmspro.cn/uploads/appstore/2026/11/07/UddKFR2HtPf9pcgpoX0xaPzb18B28Y7vEr0fWrIa.png)
+
+![应用截图 4](https://www.cmspro.cn/uploads/appstore/2026/11/07/WBy77tMmXLVguuxNfOyu8t3jmN5drFCGmFj97ucD.png)
+
+![应用截图 5](https://www.cmspro.cn/uploads/appstore/2026/11/07/HpKiTQFumwLqT9wLjR7dFz33RIuliZgceaQMxj69.png)
 
 ## 目录结构
 
