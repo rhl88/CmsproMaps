@@ -44,6 +44,33 @@
 | 后台菜单 | 出现「地图 → 标注管理 / 地图预览 / 应用设置」 |
 | 前台页面 | `/cmspro-maps` 可打开，未配置密钥时显示友好提示 |
 
+### 3.3 升级（1.0.4 / 1.0.5 必读）
+
+**只覆盖应用代码文件不会自动建表。** 1.0.4 新增迁移 `2026_11_07_000001_create_app_cmspro_maps_categories_table.php`（分类表、`category_id` 关联列、存量分类导入），该迁移由 `Install::install()` / `Install::upgrade()` 触发；只有后台「应用管理 → 地图 → 升级」才会调用 `upgrade()` 并同步 `apps.version` 与 manifest 快照。
+
+若代码已更新但未走升级流程，打开标注管理会报：
+
+```text
+SQLSTATE[42S02]: Table 'cmspro.app_cmspro_maps_categories' doesn't exist
+```
+
+此时 `apps.version` 通常仍停留在旧版本（如 1.0.0），`migrations` 表也缺少该迁移记录。**推荐修复**：在后台执行一次应用升级。
+
+等价手工修复（任选其一，均幂等，不改既有标注数据与已加密的密钥值）：
+
+1. 执行随包提供的 `sql/V2026110701__create_app_cmspro_maps_categories_table.sql`，文件内含数据验证语句与回滚方案；
+2. 在 `code/` 目录执行：`php artisan tinker --execute="(new \App\Apps\CmsproMaps\Install())->install();"`
+
+数据验证（MySQL）：
+
+```sql
+SELECT (SELECT COUNT(*) FROM `app_cmspro_maps_categories`) AS category_count,
+       (SELECT COUNT(*) FROM `app_cmspro_maps_markers`
+         WHERE `category` <> '' AND `category_id` IS NULL) AS unlinked_count;
+```
+
+`unlinked_count` 应为 0（超长历史分类名被有意跳过的情况除外）。
+
 ## 四、密钥申请与配置（必读）
 
 **本应用代码不内置、不预置任何可用密钥。** 三家密钥必须由使用者分别到对应开放平台自行申请，再填入应用设置。配置项默认值均为空，可视为占位符：`请到 XX 开放平台自行申请密钥并替换此占位符`。
@@ -166,6 +193,9 @@
 
 **问：1.0.5 之后图标和颜色还能随便填文本吗？**
 答：不能也不需要。后台表单已改为下拉选择：图标提供水滴（默认）、圆形、方形、菱形、星形五种形状，颜色提供蓝、绿、橙红、金黄、灰、经典蓝六个语义色，选择时右侧色块与色值即时预览。历史升级前手填的任意值会作为「自定义图标 / 自定义颜色」选项保留并选中，编辑旧标注不会被静默改写；地图上的点位会按所选形状与颜色实时渲染。
+
+**问：打开标注管理报 `Table 'app_cmspro_maps_categories' doesn't exist`？**
+答：代码已更新但数据库未执行升级迁移，见 3.3 节。在后台执行一次应用升级即可；也可手工执行随包 SQL 脚本或 `Install::install()`，两者均幂等，不会覆盖已有数据。
 
 ## 七、卸载验证
 
