@@ -10,6 +10,11 @@
     <link rel="stylesheet" href="{{ asset('Admin/css/variables.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/reset.css') }}">
     <link rel="stylesheet" href="{{ asset('apps/cmspro.maps/css/cmspro-maps.css') }}">
+    <style>
+        .cmspro-maps-title-link { color: var(--cmspro-maps-info); }
+        .cmspro-maps-title-link:hover { text-decoration: underline; }
+        .cmspro-maps-title-link:focus-visible { outline: 2px solid var(--cmspro-maps-info); outline-offset: 2px; }
+    </style>
     @include('admin.partials.permission-script')
 </head>
 <body>
@@ -71,6 +76,18 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
     var layer = layui.layer;
     var TABLE_ID = 'marker-table';
     var submitting = false;
+    // 前台路径前缀取自设置页 access_path，禁止在前端硬编码 /cmspro-maps
+    var FRONT_BASE = @json(rtrim(cmspro_maps_url(''), '/'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES);
+
+    /** 标注名称与 URL 拼进 HTML 前统一转义，避免 XSS。 */
+    function escapeHtml(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
 
     /** 解析后端返回的 message，避免硬编码「请求失败」；401 由 statusCode 统一处理。 */
     function showError(xhr) {
@@ -113,7 +130,15 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
         cols: [[
             { type: 'checkbox' },
             { field: 'id', title: 'ID', width: 80, sort: true },
-            { field: 'title', title: '标注名称', minWidth: 140 },
+            {
+                field: 'title', title: '标注名称', minWidth: 140,
+                templet: function (d) {
+                    var url = FRONT_BASE + '/' + encodeURIComponent(d.id);
+                    return '<a class="cmspro-maps-title-link" href="' + escapeHtml(url) + '"'
+                        + ' target="_blank" rel="noopener noreferrer"'
+                        + ' title="在前台查看该标注">' + escapeHtml(d.title) + '</a>';
+                }
+            },
             { field: 'category', title: '分类', width: 110 },
             { field: 'lng', title: '经度', width: 120 },
             { field: 'lat', title: '纬度', width: 120 },

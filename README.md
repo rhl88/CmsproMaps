@@ -3,8 +3,8 @@
 | 项目 | 内容 |
 |------|------|
 | 应用 ID | `cmspro.maps` |
-| 文档版本 | 1.0.2 |
-| 应用版本 | 1.0.2 |
+| 文档版本 | 1.0.3 |
+| 应用版本 | 1.0.3 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 官方地址 | https://www.cmspro.cn/apps/cmspro.maps |
 
@@ -56,7 +56,7 @@ CmsproMaps/
 在框架根目录 `code/` 下执行：
 
 ```bash
-# 应用级测试：85 passed（244 assertions）
+# 应用级测试：90 passed（258 assertions）
 php artisan test app/Apps/CmsproMaps/Tests
 
 # 框架全量回归：341 passed（1052 assertions）
@@ -76,3 +76,4 @@ php artisan test
 | 1.0.0 | 2026-11-06 | 初始版本 |
 | 1.0.1 | 2026-11-06 | 六维度验收整改与回归测试、文档同步；详见特性清单第十二、十三章 |
 | 1.0.2 | 2026-11-07 | 设置页密钥改为文本框明文回显，撤销 A06 例外；新增 7 个回归用例 |
+| 1.0.3 | 2026-11-07 | 后台标注列表名称链接到前台单点位页；新增 5 个回归用例 |

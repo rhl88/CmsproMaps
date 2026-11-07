@@ -1,8 +1,8 @@
 # CmsPro 地图应用扩展指南
 
-> 版本：1.0.2 | 更新日期：2026-11-07
-> 应用版本：1.0.2 | 应用 ID：`cmspro.maps`
-> 适用应用：CmsproMaps v1.0.2+
+> 版本：1.0.3 | 更新日期：2026-11-07
+> 应用版本：1.0.3 | 应用 ID：`cmspro.maps`
+> 适用应用：CmsproMaps v1.0.3+
 
 ---
 
@@ -218,7 +218,7 @@ app(HookManager::class)->registerAction(
 | `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标 |
 | `CmsproMaps.toInternal(lng, lat, provider)` | 把厂商坐标转换为 GCJ-02 |
 | `CmsproMaps.toast(message, type)` | 页面级轻提示，`type` 可取 `info` / `success` / `danger` / `warning`，复用页面内的 `aria-live` 容器 |
-| `CmsproMaps.version` | 组件版本号，当前 `1.0.2` |
+| `CmsproMaps.version` | 组件版本号，当前 `1.0.3` |
 
 自动初始化：给容器加 `data-cmspro-maps` 属性，并通过 `window.CMSPRO_MAPS_CONFIG` 或 `data-config`（JSON 字符串）传入配置即可，组件在 `DOMContentLoaded` 时自动调用 `init()`。
 
@@ -295,3 +295,4 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 | 1.0.0 | 2026-11-06 | 开发团队 | 初始版本，提供四类扩展接口与四个自定义钩子点 |
 | 1.0.1 | 2026-11-06 | 开发团队 | 六维度验收整改：新增 `CmsproMaps.toast()`、骨架屏与 SDK 加载失败提示；全部 API 强制 JSON 响应；配置写入白名单。四类扩展接口的方法签名与行为保持不变 |
 | 1.0.2 | 2026-11-07 | 开发团队 | 设置页密钥改为文本框明文回显（落库仍加密），清空并保存即删除密钥；组件版本号同步 1.0.2。四类扩展接口的方法签名与行为保持不变 |
+| 1.0.3 | 2026-11-07 | 开发团队 | 后台标注列表名称新增前台单点位页链接；组件版本号同步 1.0.3。四类扩展接口的方法签名与行为保持不变 |
