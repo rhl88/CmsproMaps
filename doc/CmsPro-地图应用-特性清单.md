@@ -1,7 +1,7 @@
 # 地图应用 · 特性清单
 
-> 版本：1.0.4 | 更新日期：2026-11-07
-> 应用版本：1.0.4 | 应用 ID：`cmspro.maps`
+> 版本：1.0.5 | 更新日期：2026-11-07
+> 应用版本：1.0.5 | 应用 ID：`cmspro.maps`
 
 > 本文档整理本应用覆盖的 CmsPro v5 框架特性，并标注对应实现位置，作为后续开发与二次开发的参考。
 
@@ -131,7 +131,7 @@
 | 68 | 密钥明文回显与加密存储 | 7 个密钥项落库使用 `Crypt` 加密，设置页文本框经解密后明文回显（开发文档 12A.5）；清空并保存即删除密钥；服务端密钥仍不进入公开 API 响应 | `Services/SettingService.php`、`Controllers/Admin/SettingController.php`、`Views/Admin/settings/index.blade.php` |
 | 69 | 嵌入开关 | 关闭时嵌入页显式返回 404 与说明 | `Controllers/Home/MapController.php` |
 | 70 | XSS 防护 | 信息窗 HTML 转义；设置页明文密钥经 Blade `{{ }}` 转义；跳转链接仅允许 `http(s)://`；JSON 输出使用 HEX 标志 | `Assets/js/cmspro-maps.js`、`Views/Admin/settings/index.blade.php`、`Services/MarkerService.php` |
-| 71 | 测试覆盖 | 113 个应用级测试用例（360 assertions，含 13 个验收回归 + 7 个密钥明文回显回归 + 5 个列表链接回归 + 23 个分类回归），覆盖单元、功能、页面渲染、权限、缓存与扩展钩子 | `Tests/` |
+| 71 | 测试覆盖 | 121 个应用级测试用例（404 assertions，含 13 个验收回归 + 7 个密钥明文回显回归 + 5 个列表链接回归 + 23 个分类回归 + 8 个表单控件回归），覆盖单元、功能、页面渲染、权限、缓存与扩展钩子 | `Tests/` |
 | 72 | 列表名称前台链接 | 后台标注名称渲染为 `target="_blank"` 链接，指向 `/{access_path}/{id}`；前缀由服务端注入、不硬编码，名称与 URL 均经 HTML 转义 | `Views/Admin/markers/index.blade.php` |
 | 73 | 分类实体化 | 新建 `app_cmspro_maps_categories` 表，标注表新增 `category_id` 关联列，保留 `category` 名称快照 | `Migrations/2026_11_07_000001_*`、`Models/MapCategory.php` |
 | 74 | 存量分类自动导入 | 迁移内调用 `importLegacyCategories()`，历史分类名去重建类并回填关联 ID，幂等可重复执行 | `Services/CategoryService.php` |
@@ -142,6 +142,9 @@
 | 79 | 两处分类下拉 | 搜索条件改为下拉（默认「全部」）、标注表单改为 `category_id` 下拉；选项由服务端按分类表注入，首屏无闪烁 | `Views/Admin/markers/index.blade.php`、`Views/Admin/markers/form.blade.php`、`Controllers/Admin/MarkerController.php` |
 | 80 | 停用分类兼容 | 编辑旧标注时，已停用分类仍作为「（已停用）」选项保留并选中，避免保存时静默清空分类 | `Controllers/Admin/MarkerController::categoryOptions()` |
 | 81 | SQL 升级脚本 | 提供幂等 MySQL / MariaDB 正向脚本、数据验证语句与回滚方案，随应用包发布 | `sql/V2026110701__create_app_cmspro_maps_categories_table.sql` |
+| 82 | 图标 / 颜色改为下拉 | 表单拆为「标注图标」「标注颜色」两个独立行，图标 5 种形状、颜色 6 个语义色可选；历史自定义值自动保留为选项，不再要求手填文本 | `Controllers/Admin/MarkerController.php`、`Views/Admin/markers/form.blade.php` |
+| 83 | 颜色实时预览与布局修复 | 下拉旁展示色块与色值，选择后立即反馈；固定标签宽度 110px、控件缩进 120px、清除浮动并加大行距，消除长标签文字被输入框压住 | `Views/Admin/markers/form.blade.php` |
+| 84 | 图标与颜色真实生效 | 前端组件按点位 `icon` / `color` 动态生成 SVG：腾讯 MultiMarker 独立样式、高德独立 Icon、百度 `setIcon` 带兜底；颜色仅接受 6 位十六进制白名单，非法值回退默认色 | `Assets/js/cmspro-maps.js` |
 
 ## 十二、合规例外备案
 
@@ -160,3 +163,4 @@
 | 1.0.2 | 2026-11-07 | 设置页密钥改为文本框明文回显，撤销 A06 例外；清空即删除密钥，落库仍加密；新增 7 个回归用例，应用级测试增至 85 个 |
 | 1.0.3 | 2026-11-07 | 后台列表标注名称链接到前台单点位页，路径前缀由服务端注入；新增 5 个回归用例，应用级测试增至 90 个 |
 | 1.0.4 | 2026-11-07 | 标注分类实体化：新建分类表与 `category_id` 关联列、存量自动导入、改名同步与删除拦截、筛选 ID/名称双向兼容；后台新增分类管理弹窗与两处分类下拉，停用分类编辑兼容；提供 SQL 升级脚本；新增 23 个回归用例，应用级测试增至 113 个 |
+| 1.0.5 | 2026-11-07 | 标注表单图标 / 颜色改为下拉选择并拆分独立表单行，修复标签文字被输入框遮挡；颜色带实时色块预览、历史自定义值兼容；前端组件按点位图标与颜色动态生成标记（三家 SDK 分别适配）；新增 8 个回归用例，应用级测试增至 121 个（404 assertions） |

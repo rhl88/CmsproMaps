@@ -14,16 +14,35 @@
         html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
         *, *::before, *::after { box-sizing: border-box; }
         .layui-form { height: 100%; }
-        .layui-form > .layui-row { height: calc(100vh - 52px); overflow-y: auto; padding: 15px; margin: 0; }
+        .layui-form > .layui-row { height: calc(100vh - 52px); overflow-y: auto; padding: 15px 15px 24px; margin: 0; }
         .bottom { height: 52px; background: #fff; border-top: 1px solid var(--cmspro-maps-border); text-align: right; }
         .bottom .button-container { display: inline-block; line-height: 52px; padding-right: 15px; }
-        .layui-form-label { white-space: nowrap; }
         .cmspro-maps-required { color: var(--cmspro-maps-danger); }
+
+        /* 布局修复：固定标签宽度、给控件留白并清除浮动，避免长标签文字被输入框压住 */
+        .cmspro-maps-form .layui-form-item { margin-bottom: 18px; clear: both; }
+        .cmspro-maps-form .layui-form-item::after { content: ''; display: block; clear: both; }
+        .cmspro-maps-form .layui-form-label { width: 110px; white-space: nowrap; }
+        .cmspro-maps-form .layui-input-block { margin-left: 120px; left: 0; min-height: 38px; }
+
+        /* 颜色下拉旁的色块与色值实时反馈 */
+        .cmspro-maps-color-field > .layui-form-select { display: inline-block; width: 220px; vertical-align: middle; }
+        .cmspro-maps-color-field > select.layui-input { width: 220px; }
+        .cmspro-maps-color-preview {
+            display: inline-block; width: 20px; height: 20px; margin-left: 10px;
+            border: 1px solid var(--cmspro-maps-border); border-radius: 3px;
+            vertical-align: middle; background-color: var(--cmspro-maps-info);
+        }
+        .cmspro-maps-color-value {
+            display: inline-block; margin-left: 8px; font-size: 12px;
+            color: var(--cmspro-maps-text); vertical-align: middle;
+        }
+        .cmspro-maps-color-preview:focus-visible { outline: 2px solid var(--cmspro-maps-info); outline-offset: 2px; }
     </style>
     @include('admin.partials.permission-script')
 </head>
 <body>
-<form class="layui-form" lay-filter="markerForm">
+<form class="layui-form cmspro-maps-form" lay-filter="markerForm">
     <input type="hidden" id="id" name="id" value="{{ $id }}">
     <div class="layui-row">
         <div class="layui-form-item">
@@ -89,9 +108,34 @@
             <div class="layui-input-block"><input type="text" name="extra" id="extra" autocomplete="off" class="layui-input" maxlength="1000" placeholder="请输入附加文本"></div>
         </div>
         <div class="layui-form-item">
-            <label class="layui-form-label" for="icon">图标 / 颜色</label>
-            <div class="layui-input-inline" style="width:120px;"><input type="text" name="icon" id="icon" aria-label="图标标识" class="layui-input" value="default"></div>
-            <div class="layui-input-inline" style="width:120px;"><input type="text" name="color" id="color" aria-label="标注颜色" class="layui-input" value="#1e9fff"></div>
+            <label class="layui-form-label" for="icon">标注图标</label>
+            <div class="layui-input-block">
+                <select name="icon" id="icon" aria-label="标注图标">
+                    @foreach ($iconOptions as $option)
+                        @if ($option['value'] === $selectedIcon)
+                            <option value="{{ $option['value'] }}" selected>{{ $option['label'] }}</option>
+                        @else
+                            <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
+                        @endif
+                    @endforeach
+                </select>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label" for="color">标注颜色</label>
+            <div class="layui-input-block cmspro-maps-color-field">
+                <select name="color" id="color" aria-label="标注颜色" lay-filter="colorSelect">
+                    @foreach ($colorOptions as $option)
+                        @if ($option['value'] === $selectedColor)
+                            <option value="{{ $option['value'] }}" selected>{{ $option['label'] }}</option>
+                        @else
+                            <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
+                        @endif
+                    @endforeach
+                </select>
+                <span class="cmspro-maps-color-preview" id="colorPreview" aria-hidden="true"></span>
+                <span class="cmspro-maps-color-value" id="colorValue"></span>
+            </div>
         </div>
         <div class="layui-form-item">
             <label class="layui-form-label" for="status">状态</label>
@@ -137,6 +181,13 @@ layui.use(['form', 'layer', 'jquery'], function () {
         layer.msg(message, { icon: 2 });
     }
 
+    /** 颜色下拉旁的色块与色值随选择实时更新。 */
+    function syncColorPreview() {
+        var value = $('#color').val() || '#1e9fff';
+        $('#colorPreview').css('background-color', value);
+        $('#colorValue').text(value);
+    }
+
     /** 关闭 iframe 前刷新父页表格，parent.layui.table 可能不存在需兜底。 */
     function closeFrame() {
         if (parent.layui && parent.layui.table) {
@@ -153,11 +204,16 @@ layui.use(['form', 'layer', 'jquery'], function () {
         }
     });
 
+    form.on('select(colorSelect)', syncColorPreview);
+    form.render('select');
+    syncColorPreview();
+
     if (id && id !== '0') {
         $.get('/admin/cmspro/maps/api/markers/' + id, function (res) {
             if (res.code === 0) {
                 form.val('markerForm', res.data);
-                form.render();
+                form.render('select');
+                syncColorPreview();
             }
         }).fail(function (xhr) { showError(xhr); });
     }

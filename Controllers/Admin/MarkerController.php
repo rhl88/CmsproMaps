@@ -13,6 +13,25 @@ use Illuminate\Http\Request;
 /** 后台 · 位置标注管理（页面 + JSON 接口）。 */
 class MarkerController extends Controller
 {
+    /** 标注图标预设：值与前端 ICON_SHAPES 保持一致。 */
+    private const ICON_OPTIONS = [
+        'default' => '水滴（默认）',
+        'circle'  => '圆形',
+        'square'  => '方形',
+        'diamond' => '菱形',
+        'star'    => '星形',
+    ];
+
+    /** 标注颜色预设：仅使用应用语义色板与历史默认色。 */
+    private const COLOR_OPTIONS = [
+        '#1e9fff' => '蓝色',
+        '#16b777' => '绿色',
+        '#ff5722' => '橙红',
+        '#ffb800' => '金黄',
+        '#5f5f5f' => '灰色',
+        '#2d7ff9' => '经典蓝',
+    ];
+
     public function __construct(
         private MarkerService $markers,
         private MapService $map,
@@ -49,12 +68,12 @@ class MarkerController extends Controller
             return $denied;
         }
 
-        return view('cmspro.maps::Admin.markers.form', [
+        return view('cmspro.maps::Admin.markers.form', array_merge([
             'id'                 => 0,
             'mapConfig'          => $this->map->renderConfig(['height' => '280px', 'markers' => []]),
             'categories'         => $this->categoryOptions(),
             'selectedCategoryId' => 0,
-        ]);
+        ], $this->markerSelectOptions()));
     }
 
     public function edit($id)
@@ -68,12 +87,12 @@ class MarkerController extends Controller
             abort(404, '标注不存在');
         }
 
-        return view('cmspro.maps::Admin.markers.form', [
+        return view('cmspro.maps::Admin.markers.form', array_merge([
             'id'                 => $marker->id,
             'mapConfig'          => $this->map->renderConfig(['height' => '280px', 'markers' => []]),
             'categories'         => $this->categoryOptions($marker),
             'selectedCategoryId' => (int) ($marker->category_id ?? 0),
-        ]);
+        ], $this->markerSelectOptions($marker)));
     }
 
     /** Layui 表格数据接口：顶层 code / msg / count / data。 */
@@ -180,6 +199,38 @@ class MarkerController extends Controller
         MapMarker::whereIn('id', $ids)->delete();
 
         return response()->json(ApiResponse::success(['count' => count($ids)], '删除成功'));
+    }
+
+    /**
+     * 表单图标 / 颜色下拉选项。
+     *
+     * 历史版本允许自由文本，改造后若当前值不在预设中则追加「自定义」选项，
+     * 避免编辑旧标注时下拉无匹配项、保存被静默改写。
+     */
+    private function markerSelectOptions(?MapMarker $marker = null): array
+    {
+        $icon = (string) ($marker?->icon ?? '');
+        $color = (string) ($marker?->color ?? '');
+
+        return [
+            'iconOptions'   => $this->buildSelectOptions(self::ICON_OPTIONS, $icon ?: 'default', '自定义图标'),
+            'colorOptions'  => $this->buildSelectOptions(self::COLOR_OPTIONS, $color ?: '#1e9fff', '自定义颜色'),
+            'selectedIcon'  => $icon ?: 'default',
+            'selectedColor' => $color ?: '#1e9fff',
+        ];
+    }
+
+    private function buildSelectOptions(array $preset, string $current, string $customLabel): array
+    {
+        $options = [];
+        foreach ($preset as $value => $label) {
+            $options[] = ['value' => $value, 'label' => $label];
+        }
+        if (! array_key_exists($current, $preset)) {
+            $options[] = ['value' => $current, 'label' => $customLabel . '（' . $current . '）'];
+        }
+
+        return $options;
     }
 
     /**

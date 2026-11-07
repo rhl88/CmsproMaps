@@ -1,8 +1,8 @@
 # CmsPro 地图应用扩展指南
 
-> 版本：1.0.4 | 更新日期：2026-11-07
-> 应用版本：1.0.4 | 应用 ID：`cmspro.maps`
-> 适用应用：CmsproMaps v1.0.4+
+> 版本：1.0.5 | 更新日期：2026-11-07
+> 应用版本：1.0.5 | 应用 ID：`cmspro.maps`
+> 适用应用：CmsproMaps v1.0.5+
 
 ---
 
@@ -252,11 +252,13 @@ app(HookManager::class)->registerAction(
 | `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标 |
 | `CmsproMaps.toInternal(lng, lat, provider)` | 把厂商坐标转换为 GCJ-02 |
 | `CmsproMaps.toast(message, type)` | 页面级轻提示，`type` 可取 `info` / `success` / `danger` / `warning`，复用页面内的 `aria-live` 容器 |
-| `CmsproMaps.version` | 组件版本号，当前 `1.0.4` |
+| `CmsproMaps.version` | 组件版本号，当前 `1.0.5` |
 
 自动初始化：给容器加 `data-cmspro-maps` 属性，并通过 `window.CMSPRO_MAPS_CONFIG` 或 `data-config`（JSON 字符串）传入配置即可，组件在 `DOMContentLoaded` 时自动调用 `init()`。
 
 组件内置三家 SDK 加载逻辑：腾讯使用 `TMap` GL JS、高德使用 JS API 2.0（加载前注入 `_AMapSecurityConfig`）、百度使用 `BMapGL`。信息窗内容全部经过 HTML 转义，跳转链接仅允许 `http(s)://`。1.0.1 起，`init()` / `pick()` 在加载官方 SDK 前会先渲染骨架屏；SDK 加载失败或未配置密钥时通过 Toast 给出明确提示，不再出现无反馈的空白容器。骨架屏与 Toast 均遵循 `prefers-reduced-motion`。
+
+1.0.5 起，标记图标由每个点位的 `icon` / `color` 动态生成：腾讯 `MultiMarker` 为每个点位建立独立 `MarkerStyle`，高德使用独立 `Icon`，百度通过 `setIcon()` 应用（不支持时保持默认标记）。颜色仅接受 `/^#[0-9a-fA-F]{6}$/`，非法值回退 `#1e9fff`；`icon` 未知值回退水滴形状。因此 `markers` 数组中的 `icon`、`color` 字段现在会真实影响渲染效果。
 
 ## 七、Blade 片段
 
@@ -302,7 +304,8 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 | `lng` / `lat` | decimal(10,6) | GCJ-02 经纬度 |
 | `address` / `contact` / `phone` | string | 地址 / 联系人 / 电话 |
 | `image` / `summary` / `link_url` / `extra` | string | 信息窗内容 |
-| `icon` / `color` | string | 图标标识 / 颜色 |
+| `icon` | string | 标注图标标识，预设 `default` / `circle` / `square` / `diamond` / `star`，与前端 `ICON_SHAPES` 对应；未知值回退水滴 |
+| `color` | string | 标注颜色，后台提供 6 个语义色下拉；前端仅接受 6 位十六进制，非法值回退 `#1e9fff` |
 | `status` | tinyint | 0 禁用、1 启用 |
 | `sort` | int | 排序值，越大越靠前 |
 | `user_id` | bigint | 归属前台用户 |
@@ -336,3 +339,4 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 | 1.0.2 | 2026-11-07 | 开发团队 | 设置页密钥改为文本框明文回显（落库仍加密），清空并保存即删除密钥；组件版本号同步 1.0.2。四类扩展接口的方法签名与行为保持不变 |
 | 1.0.3 | 2026-11-07 | 开发团队 | 后台标注列表名称新增前台单点位页链接；组件版本号同步 1.0.3。四类扩展接口的方法签名与行为保持不变 |
 | 1.0.4 | 2026-11-07 | 开发团队 | 新增 `CategoryService` 与分类表；`MarkerService` 支持 `category_id` 写入并兼容旧的 `category` 名称写法，筛选 ID / 名称双向兼容；组件版本号同步 1.0.4。四类扩展接口的既有方法签名与行为保持不变 |
+| 1.0.5 | 2026-11-07 | 开发团队 | 标注表单图标 / 颜色改为下拉选择；`markers` 中的 `icon` / `color` 现会真实影响标记渲染（形状 + 颜色，颜色有十六进制白名单）；组件版本号同步 1.0.5。四类扩展接口的既有方法签名与行为保持不变 |

@@ -13,13 +13,33 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.4';
+    var VERSION = '1.0.5';
     var SDK_CACHE = {};
-    var MARKER_SVG = 'data:image/svg+xml,' + encodeURIComponent(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34">' +
-        '<path d="M13 0C6 0 0 5.7 0 12.8 0 22.3 13 34 13 34s13-11.7 13-21.2C26 5.7 20 0 13 0z" fill="#1e9fff"/>' +
-        '<circle cx="13" cy="12.8" r="4.8" fill="#fff"/></svg>'
-    );
+    var DEFAULT_MARKER_COLOR = '#1e9fff';
+
+    /** 预设标记形状；COLOR 占位符由白名单校验后的点位颜色替换。 */
+    var ICON_SHAPES = {
+        default: '<path d="M13 0C6 0 0 5.7 0 12.8 0 22.3 13 34 13 34s13-11.7 13-21.2C26 5.7 20 0 13 0z" fill="COLOR"/>' +
+            '<circle cx="13" cy="12.8" r="4.8" fill="#fff"/>',
+        circle: '<circle cx="13" cy="13" r="12" fill="COLOR"/><circle cx="13" cy="13" r="4.8" fill="#fff"/>',
+        square: '<rect x="1" y="1" width="24" height="24" rx="4" fill="COLOR"/><circle cx="13" cy="13" r="4.8" fill="#fff"/>',
+        diamond: '<path d="M13 1L25 13 13 25 1 13z" fill="COLOR"/><circle cx="13" cy="13" r="4" fill="#fff"/>',
+        star: '<path d="M13 1l3.6 7.3 8.1 1.2-5.9 5.7 1.4 8-7.2-3.8-7.2 3.8 1.4-8L1.3 9.5l8.1-1.2z" fill="COLOR"/>' +
+            '<circle cx="13" cy="12" r="3" fill="#fff"/>'
+    };
+
+    /** 按点位 icon / color 生成标记 SVG；颜色只允许 6 位十六进制，避免任意文本注入。 */
+    function markerSvg(marker) {
+        var rawColor = String((marker && marker.color) || '');
+        var color = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : DEFAULT_MARKER_COLOR;
+        var icon = String((marker && marker.icon) || 'default');
+        var shape = ICON_SHAPES[icon] || ICON_SHAPES.default;
+        var body = shape.replace(/COLOR/g, color);
+        return 'data:image/svg+xml,' + encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34">' +
+            body + '</svg>'
+        );
+    }
     var lastToast = { text: '', time: 0 };
 
     /** HTML 转义：所有来自业务数据的文本都经过此函数再进入信息窗。 */
@@ -218,20 +238,22 @@
         }
 
         if (provider === 'tencent') {
+            // 每个点位按自身 icon / color 生成独立 MarkerStyle，避免全图共用一个图标
+            var tencentStyles = {};
             var geometries = list.map(function (m, i) {
+                var styleId = 'marker_' + i;
+                tencentStyles[styleId] = new api.MarkerStyle({
+                    width: 26, height: 34, anchor: { x: 13, y: 34 }, src: markerSvg(m)
+                });
                 return {
                     id: String(m.id === undefined ? i : m.id),
-                    styleId: 'default',
+                    styleId: styleId,
                     position: new api.LatLng(m.lat, m.lng)
                 };
             });
             var layer = new api.MultiMarker({
                 map: map,
-                styles: {
-                    default: new api.MarkerStyle({
-                        width: 26, height: 34, anchor: { x: 13, y: 34 }, src: MARKER_SVG
-                    })
-                },
+                styles: tencentStyles,
                 geometries: geometries
             });
             var info = new api.InfoWindow({
@@ -254,7 +276,7 @@
                 var marker = new api.Marker({
                     position: [m.lng, m.lat],
                     title: String(m.title || ''),
-                    icon: new api.Icon({ size: new api.Size(26, 34), image: MARKER_SVG, imageSize: new api.Size(26, 34) })
+                    icon: new api.Icon({ size: new api.Size(26, 34), image: markerSvg(m), imageSize: new api.Size(26, 34) })
                 });
                 map.add(marker);
                 marker.on('click', function () {
@@ -268,6 +290,13 @@
         list.forEach(function (m) {
             var point = new api.Point(m.lng, m.lat);
             var marker = new api.Marker(point);
+            try {
+                if (api.Icon && api.Size) {
+                    marker.setIcon(new api.Icon(markerSvg(m), new api.Size(26, 34)));
+                }
+            } catch (e) {
+                // 百度 GL 部分版本不支持自定义 Icon 时保持默认标记，不影响点位与信息窗
+            }
             map.addOverlay(marker);
             marker.addEventListener('click', function () {
                 map.openInfoWindow(new api.InfoWindow(infoHtml(m), { width: 260 }), point);
