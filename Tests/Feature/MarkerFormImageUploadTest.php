@@ -80,14 +80,15 @@ class MarkerFormImageUploadTest extends CmsproMapsTestCase
         $this->assertMatchesRegularExpression('/form\.val\(\'markerForm\', res\.data\);.*?syncImagePreview\(\);/s', $html);
     }
 
-    /** 预览仅渲染 http(s) 地址，非 http(s) 协议不渲染图片。 */
-    public function test_预览仅渲染http链接(): void
+    /** 预览支持 http(s) 地址与附件管理返回的本站根路径（/uploads/...），非法协议不渲染。 */
+    public function test_预览支持http与本站相对路径(): void
     {
         $this->actingAdmin();
 
-        $this->get('/admin/cmspro/maps/markers/create')
-            ->assertOk()
-            ->assertSee('/^https?:\/\//i.test(url)', false);
+        $html = $this->get('/admin/cmspro/maps/markers/create')->assertOk()->getContent();
+
+        $this->assertStringContainsString('if (/^(https?:\\/\\/|\\/(?!\\/))/i.test(url)', $html);
+        $this->assertStringContainsString('!/[\\s"\'<>\\\\]/.test(url)', $html);
     }
 
     /** 「选择图片」按钮位于「上传图片」右侧，点击打开附件管理选择器。 */

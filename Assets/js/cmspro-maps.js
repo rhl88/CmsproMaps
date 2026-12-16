@@ -13,7 +13,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.13';
+    var VERSION = '1.0.14';
     var SDK_CACHE = {};
     var DEFAULT_MARKER_COLOR = '#1e9fff';
     var BAIDU_CALLBACK = '__cmsproMapsBaiduReady';
@@ -59,11 +59,22 @@
         return /^https?:\/\//i.test(String(url || '')) ? String(url) : '';
     }
 
+    /**
+     * 图片地址白名单：允许 http/https，也允许本站根路径（附件管理上传/选择返回 /uploads/... 相对地址），
+     * 拒绝 // 开头的协议相对地址与 javascript: 等伪协议。
+     */
+    function safeImageUrl(url) {
+        var value = String(url || '').replace(/^\s+|\s+$/g, '');
+        if (/^https?:\/\//i.test(value)) return value;
+        if (/^\/(?!\/)/.test(value) && !/[\s"'<>\\]/.test(value)) return value;
+        return '';
+    }
+
     /** 构造信息窗 HTML（标题、地址、联系人、电话、图片、简介、跳转链接）。 */
     function infoHtml(info) {
         var html = ['<div class="cmspro-maps-info">',
             '<div class="cmspro-maps-info-title">' + esc(info.title) + '</div>'];
-        var image = safeUrl(info.image);
+        var image = safeImageUrl(info.image);
         if (image) {
             html.push('<img class="cmspro-maps-info-image" src="' + esc(image) + '" alt="">');
         }

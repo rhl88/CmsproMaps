@@ -165,6 +165,39 @@ class MarkerDetailPageTest extends CmsproMapsTestCase
             ->assertDontSee('javascript:alert(2)', false);
     }
 
+    /** 附件管理返回的本站相对路径图片（/uploads/...）应在前台配置与单点位详情卡片正常输出。 */
+    public function test_附件相对路径图片在前台正常输出(): void
+    {
+        $marker = $this->marker(['image' => '/uploads/niuren.inkblog/2026/12/14/demo.jpg']);
+
+        $this->get('/cmspro-maps/' . $marker->id)
+            ->assertOk()
+            ->assertSee('src="/uploads/niuren.inkblog/2026/12/14/demo.jpg"', false);
+
+        $homeConfig = $this->pageConfig('/cmspro-maps');
+        $this->assertSame('/uploads/niuren.inkblog/2026/12/14/demo.jpg', $homeConfig['markers'][0]['image'] ?? null);
+    }
+
+    /** 协议相对地址（//）与伪协议仍被拒绝，不进入前台输出。 */
+    public function test_协议相对图片地址被拒绝(): void
+    {
+        $marker = $this->marker(['image' => '//evil.example.com/a.jpg']);
+
+        $this->get('/cmspro-maps/' . $marker->id)
+            ->assertOk()
+            ->assertDontSee('src="//evil.example.com/a.jpg"', false);
+    }
+
+    /** 前端组件信息窗图片地址白名单支持相对根路径。 */
+    public function test_前端信息窗图片支持附件相对路径(): void
+    {
+        $js = (string) file_get_contents(base_path('app/Apps/CmsproMaps/Assets/js/cmspro-maps.js'));
+
+        $this->assertStringContainsString('function safeImageUrl(url)', $js);
+        $this->assertStringContainsString('safeImageUrl(info.image)', $js);
+        $this->assertStringNotContainsString('var image = safeUrl(info.image);', $js);
+    }
+
     /** 前端组件三家 SDK 均需支持自动打开信息窗。 */
     public function test_前端组件三家SDK均支持自动打开信息窗(): void
     {

@@ -145,7 +145,7 @@ class MarkerFormSearchTest extends CmsproMapsTestCase
     {
         $js = (string) file_get_contents(base_path('app/Apps/CmsproMaps/Assets/js/cmspro-maps.js'));
 
-        $this->assertStringContainsString("var VERSION = '1.0.13';", $js);
+        $this->assertStringContainsString("var VERSION = '1.0.14';", $js);
         $this->assertStringContainsString('function fromInternal(', $js);
         $this->assertStringContainsString('ctx.locate = function (lng, lat)', $js);
         $this->assertStringContainsString('ctx.map.setCenter(new api.LatLng(p.lat, p.lng))', $js, '腾讯定位平移');

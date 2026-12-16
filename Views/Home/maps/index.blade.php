@@ -9,7 +9,7 @@
         @if ($isSingle ?? false)
             <section class="cmspro-maps-detail" aria-label="标注详情">
                 <h2 class="cmspro-maps-detail-title">{{ $marker['title'] }}</h2>
-                @if (preg_match('#^https?://#i', (string) ($marker['image'] ?? '')))
+                @if (preg_match('#^(https?://|/(?!/))#i', (string) ($marker['image'] ?? '')))
                     <img class="cmspro-maps-info-image cmspro-maps-detail-image" src="{{ $marker['image'] }}" alt="{{ $marker['title'] }}">
                 @endif
                 <dl class="cmspro-maps-detail-list">

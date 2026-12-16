@@ -287,12 +287,12 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
         parent.layer.close(index);
     }
 
-    /** 同步信息窗图片预览：仅 http(s) 地址才渲染缩略图，空值或非法协议隐藏预览。 */
+    /** 同步信息窗图片预览：支持 http(s) 地址与附件管理返回的本站根路径（/uploads/...），空值或非法协议隐藏预览。 */
     function syncImagePreview() {
         var url = trimText($('#image').val());
         var box = document.getElementById('imagePreviewBox');
         var img = document.getElementById('imagePreview');
-        if (/^https?:\/\//i.test(url)) {
+        if (/^(https?:\/\/|\/(?!\/))/i.test(url) && !/[\s"'<>\\]/.test(url)) {
             img.src = url;
             box.hidden = false;
         } else {

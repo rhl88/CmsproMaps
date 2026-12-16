@@ -26,13 +26,15 @@ class MapController extends Controller
         $id = (int) $id;
         $config = $this->map->renderConfig(['height' => '520px', 'ids' => [$id]]);
 
-        // 图片与跳转链接只允许 http(s)，与前端信息窗 safeUrl() 规则一致；
-        // 在服务端统一净化，保证详情卡片、信息窗与页面注入的配置三处同源
+        // 图片与跳转链接在服务端统一净化，保证详情卡片、信息窗与页面注入的配置三处同源；
+        // 图片允许 http(s) 或本站根路径（附件管理返回 /uploads/... 相对地址），跳转链接仅允许 http(s)
         foreach ($config['markers'] as &$item) {
-            foreach (['image', 'link_url'] as $field) {
-                if (! preg_match('#^https?://#i', (string) ($item[$field] ?? ''))) {
-                    $item[$field] = '';
-                }
+            $image = (string) ($item['image'] ?? '');
+            if (! preg_match('#^(https?://|/(?!/))#i', $image) || preg_match('#[\s"\'<>\\\\]#', $image)) {
+                $item['image'] = '';
+            }
+            if (! preg_match('#^https?://#i', (string) ($item['link_url'] ?? ''))) {
+                $item['link_url'] = '';
             }
         }
         unset($item);
