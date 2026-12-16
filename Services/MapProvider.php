@@ -49,7 +49,8 @@ class MapProvider
         self::assertValid($provider);
 
         return match ($provider) {
-            self::TENCENT => 'https://map.qq.com/api/gljs?' . http_build_query(['v' => '1.exp', 'key' => $key]),
+            // 后台标注表单的地点搜索直接调用 TMap.service 前端检索，须显式加载 service 服务库
+            self::TENCENT => 'https://map.qq.com/api/gljs?' . http_build_query(['v' => '1.exp', 'key' => $key, 'libraries' => 'service']),
             self::AMAP    => 'https://webapi.amap.com/maps?' . http_build_query(['v' => '2.0', 'key' => $key]),
             // 百度 GL v1.0 必须带 callback：带回调时官方引导脚本改用 appendChild 插入 SDK，
             // 不带回调则返回 document.write 引导脚本，动态加载会被浏览器忽略导致 BMapGL 不存在

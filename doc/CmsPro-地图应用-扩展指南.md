@@ -1,8 +1,8 @@
 # CmsPro 地图应用扩展指南
 
-> 版本：1.0.10 | 更新日期：2026-12-16
-> 应用版本：1.0.10 | 应用 ID：`cmspro.maps`
-> 适用应用：CmsproMaps v1.0.10+
+> 版本：1.0.11 | 更新日期：2026-12-16
+> 应用版本：1.0.11 | 应用 ID：`cmspro.maps`
+> 适用应用：CmsproMaps v1.0.11+
 
 ---
 
@@ -249,10 +249,10 @@ app(HookManager::class)->registerAction(
 | 方法 | 说明 |
 |------|------|
 | `CmsproMaps.init(container, config)` | 初始化地图与标注，返回 `Promise`；未配置密钥时显示友好提示 |
-| `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标；返回的 `Promise` 解析值为地图上下文，1.0.10 起上下文附带 `locate(lng, lat)`，可按 GCJ-02 坐标平移地图并放置定位标记（不触发选点回调） |
+| `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标；返回的 `Promise` 解析值为地图上下文，1.0.10 起上下文附带 `locate(lng, lat)`，可按 GCJ-02 坐标平移地图并放置定位标记（不触发选点回调）；1.0.11 起再附带 `search(keyword)`，直接调用当前厂商前端 JS SDK 的地点检索 |
 | `CmsproMaps.toInternal(lng, lat, provider)` | 把厂商坐标转换为 GCJ-02 |
 | `CmsproMaps.toast(message, type)` | 页面级轻提示，`type` 可取 `info` / `success` / `danger` / `warning`，复用页面内的 `aria-live` 容器 |
-| `CmsproMaps.version` | 组件版本号，当前 `1.0.10` |
+| `CmsproMaps.version` | 组件版本号，当前 `1.0.11` |
 
 自动初始化：给容器加 `data-cmspro-maps` 属性，并通过 `window.CMSPRO_MAPS_CONFIG` 或 `data-config`（JSON 字符串）传入配置即可，组件在 `DOMContentLoaded` 时自动调用 `init()`。
 
@@ -264,7 +264,9 @@ app(HookManager::class)->registerAction(
 
 1.0.7 起，配置新增可选开关 `autoOpenInfo`：为 `true` 时，地图就绪后自动打开第一个点位的信息窗，腾讯 / 高德 / 百度三家均已适配，适用于单点位详情页；默认 `false`，首页与嵌入页不受影响。单点位页 `/{前缀}/{id}` 由服务端注入该开关，同时把 `center` 设为目标点位（与 `markers[0]` 同坐标系，百度底图同为 BD-09，不做二次转换），并在地图上方渲染详情卡片。扩展应用自行调用 `CmsproMaps.init()` 时也可传入该开关，既有方法签名保持不变。
 
-1.0.10 起，`CmsproMaps.pick()` 解析出的地图上下文新增 `locate(lng, lat)`：入参为内部 GCJ-02 坐标，组件按当前厂商转换为地图坐标（百度自动 GCJ-02 → BD-09，与后端 `CoordinateConverter::forProvider()` 一致）后平移地图并放置橙红色定位标记，重复调用会替换上一个定位标记；不触发选点回调。后台标注表单的「地点搜索」即用它把地理编码结果标到地图上，扩展应用做地址搜索、外部跳转定位时可直接复用。组件版本号同步 1.0.10，既有方法签名与行为保持不变。
+1.0.10 起，`CmsproMaps.pick()` 解析出的地图上下文新增 `locate(lng, lat)`：入参为内部 GCJ-02 坐标，组件按当前厂商转换为地图坐标（百度自动 GCJ-02 → BD-09，与后端 `CoordinateConverter::forProvider()` 一致）后平移地图并放置橙红色定位标记，重复调用会替换上一个定位标记；不触发选点回调。
+
+1.0.11 起，`CmsproMaps.pick()` 解析出的地图上下文再新增 `search(keyword)`：返回 `Promise<Array<{name, address, lng, lat}>>`，坐标统一为内部 GCJ-02（百度 BD-09 结果已转换）。该方法直接调用所选厂商前端 JS SDK 的地点检索，不经过服务端代理：腾讯走 `TMap.service.Suggestion`（`MapProvider::sdkUrl()` 生成的腾讯 SDK 地址已追加 `libraries=service`），高德按需加载 `AMap.PlaceSearch` 插件，百度使用内置 `BMapGL.LocalSearch`（优先以「全国」为检索区域，不被当前 SDK 版本接受时回退为地图实例所在城市）。检索能力需在对应厂商控制台为该 Key 开通地点检索 / Web 服务权限，否则 `Promise` 会以带厂商错误信息的 `Error` 拒绝。后台标注表单的「地点搜索」即用 `ctx.search()` 展示候选列表、再用 `ctx.locate()` 定位。组件版本号同步 1.0.11，既有方法签名与行为保持不变。
 
 ## 七、Blade 片段
 
@@ -351,3 +353,4 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 | 1.0.8 | 2026-11-07 | 开发团队 | 后台应用设置页改为三个 Tab 分组（地图厂商 / 默认视图 / 服务端 Web API 代理），配置项与接口不变。四类扩展接口的既有方法签名与行为保持不变 |
 | 1.0.9 | 2026-12-16 | 开发团队 | 设置页「地图厂商」Tab 只显示当前默认厂商的密钥表单，隐藏面板仍随表单提交；纯后台界面调整，配置项与接口不变。四类扩展接口的既有方法签名与行为保持不变 |
 | 1.0.10 | 2026-12-16 | 开发团队 | `pick()` 解析出的地图上下文新增 `locate(lng, lat)`（GCJ-02 入参，平移地图并放置定位标记，三家 SDK 适配）；后台标注表单分类 / 经度 / 纬度同行显示并新增关键词搜索定位；组件版本号同步 1.0.10。四类扩展接口的既有方法签名与行为保持不变 |
+| 1.0.11 | 2026-12-16 | 开发团队 | `pick()` 解析出的地图上下文新增 `search(keyword)`（直接调用腾讯 `TMap.service.Suggestion` / 高德 `AMap.PlaceSearch` / 百度 `BMapGL.LocalSearch` 前端 SDK 地点检索，统一返回 GCJ-02 结果数组）；腾讯 `MapProvider::sdkUrl()` 地址追加 `libraries=service`；后台标注表单改为「地图信息 / 标注信息」两个 Tab，地点搜索不再依赖服务端代理；组件版本号同步 1.0.11。四类扩展接口的既有方法签名与行为保持不变 |

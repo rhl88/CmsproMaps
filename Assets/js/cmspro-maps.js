@@ -13,7 +13,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.10';
+    var VERSION = '1.0.11';
     var SDK_CACHE = {};
     var DEFAULT_MARKER_COLOR = '#1e9fff';
     var BAIDU_CALLBACK = '__cmsproMapsBaiduReady';
@@ -408,6 +408,128 @@
     }
 
     /**
+     * 统一提取经纬度：三家 SDK 的坐标对象可能是方法（getLng/getLat）也可能是属性（lng/lat）。
+     * 返回内部统一格式 { name, address, lng, lat }；坐标无效的条目直接丢弃。
+     */
+    function readPoint(loc, name, address) {
+        if (!loc) return null;
+        var lng = typeof loc.getLng === 'function' ? loc.getLng() : Number(loc.lng);
+        var lat = typeof loc.getLat === 'function' ? loc.getLat() : Number(loc.lat);
+        if (!isFinite(lng) || !isFinite(lat)) return null;
+        return { name: String(name || ''), address: String(address || ''), lng: lng, lat: lat };
+    }
+
+    /** 腾讯 GL：TMap.service.Suggestion（SDK 地址须带 libraries=service），全国范围关键词联想检索。 */
+    function searchTencent(api, keyword) {
+        return new Promise(function (resolve, reject) {
+            if (!api.service || typeof api.service.Suggestion !== 'function') {
+                reject(new Error('腾讯地图 SDK 未加载检索服务，请确认 SDK 地址带 libraries=service'));
+                return;
+            }
+            var suggestion = new api.service.Suggestion({ pageSize: 10 });
+            suggestion.getSuggestions({ keyword: keyword }).then(function (res) {
+                if (!res || Number(res.status) !== 0) {
+                    reject(new Error((res && res.message) || '腾讯地图地点检索失败'));
+                    return;
+                }
+                var list = [];
+                (res.data || []).forEach(function (item) {
+                    var point = readPoint(item && item.location, item && item.title, item && item.address);
+                    if (point) list.push(point);
+                });
+                resolve(list);
+            }).catch(function (error) {
+                reject(new Error((error && error.message) || '腾讯地图地点检索失败'));
+            });
+        });
+    }
+
+    /** 高德 JS API 2.0：按需加载 AMap.PlaceSearch 插件后做关键词检索，默认全国范围。 */
+    function searchAmap(api, keyword) {
+        return new Promise(function (resolve, reject) {
+            if (typeof api.plugin !== 'function') {
+                reject(new Error('高德地图 SDK 尚未就绪'));
+                return;
+            }
+            api.plugin('AMap.PlaceSearch', function () {
+                if (typeof api.PlaceSearch !== 'function') {
+                    reject(new Error('高德地图 SDK 未加载 POI 检索插件'));
+                    return;
+                }
+                var placeSearch = new api.PlaceSearch({ extensions: 'base', pageSize: 10 });
+                placeSearch.search(keyword, function (status, result) {
+                    if (status === 'complete') {
+                        var pois = (result && result.poiList && result.poiList.pois) || [];
+                        var list = [];
+                        pois.forEach(function (poi) {
+                            var point = readPoint(poi && poi.location, poi && poi.name, poi && poi.address);
+                            if (point) list.push(point);
+                        });
+                        resolve(list);
+                        return;
+                    }
+                    if (status === 'no_data') {
+                        resolve([]);
+                        return;
+                    }
+                    var info = (result && result.info) || '';
+                    reject(new Error(info ? ('高德地图地点检索失败：' + info) : '高德地图地点检索失败'));
+                });
+            });
+        });
+    }
+
+    /**
+     * 百度 GL：内置 LocalSearch 本地检索。
+     * 检索区域传「全国」尝试全国范围，若当前 SDK 版本不接受该字符串则回退为地图实例（当前地图所在城市）。
+     * 检索结果为 BD-09 坐标，调用方负责转换为内部 GCJ-02。
+     */
+    function searchBaidu(api, map, keyword) {
+        return new Promise(function (resolve, reject) {
+            if (typeof api.LocalSearch !== 'function') {
+                reject(new Error('百度地图 SDK 未加载本地检索服务'));
+                return;
+            }
+            var searcher = null;
+            var options = {
+                pageCapacity: 10,
+                onSearchComplete: function (results) {
+                    var status = searcher && typeof searcher.getStatus === 'function' ? Number(searcher.getStatus()) : 0;
+                    // 0 成功；2 位置结果未知（无匹配）按空结果处理，其余状态码视为检索失败
+                    if (status !== 0 && status !== 2) {
+                        reject(new Error('百度地图地点检索失败（状态码 ' + status + '）'));
+                        return;
+                    }
+                    if (status === 2) {
+                        resolve([]);
+                        return;
+                    }
+                    var list = [];
+                    if (results && typeof results.getCurrentNumPois === 'function') {
+                        var count = Number(results.getCurrentNumPois()) || 0;
+                        for (var i = 0; i < count; i++) {
+                            var poi = results.getPoi(i) || {};
+                            var point = readPoint(poi.point, poi.title, poi.address);
+                            if (point) list.push(point);
+                        }
+                    }
+                    resolve(list);
+                }
+            };
+            try {
+                searcher = new api.LocalSearch('全国', options);
+            } catch (e) {
+                searcher = new api.LocalSearch(map, options);
+            }
+            try {
+                searcher.search(keyword);
+            } catch (e2) {
+                reject(new Error('百度地图地点检索失败'));
+            }
+        });
+    }
+
+    /**
      * 初始化地图。
      * @param {HTMLElement} container 地图容器（必须有固定高度）
      * @param {Object} options 由 MapService::renderConfig() 生成的配置
@@ -512,6 +634,25 @@
                     } catch (e) { /* 百度 GL 部分版本不支持自定义 Icon 时保持默认标记 */ }
                     ctx.map.addOverlay(pin);
                 }
+            };
+
+            /**
+             * 关键词地点检索：直接调用所选厂商前端 JS SDK 的检索能力（不经过服务端代理与密钥）。
+             * @param {string} keyword 关键词
+             * @returns {Promise<Array<{name:string,address:string,lng:number,lat:number}>>}
+             *          统一返回 GCJ-02 内部坐标（百度 BD-09 结果已转换）。
+             */
+            ctx.search = function (keyword) {
+                var text = String(keyword === null || keyword === undefined ? '' : keyword).replace(/^\s+|\s+$/g, '');
+                if (text === '') return Promise.reject(new Error('请输入地点关键词'));
+                if (provider === 'tencent') return searchTencent(api, text);
+                if (provider === 'amap') return searchAmap(api, text);
+                return searchBaidu(api, ctx.map, text).then(function (list) {
+                    return list.map(function (item) {
+                        var p = toInternal(item.lng, item.lat, provider);
+                        return { name: item.name, address: item.address, lng: p.lng, lat: p.lat };
+                    });
+                });
             };
 
             if (provider === 'tencent') {

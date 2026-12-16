@@ -2,75 +2,124 @@
 
 namespace App\Apps\CmsproMaps\Tests\Feature;
 
+use App\Apps\CmsproMaps\Services\MapProvider;
 use App\Apps\CmsproMaps\Tests\CmsproMapsTestCase;
 
 /**
- * 标注表单：分类 / 经度 / 纬度 同行显示，地图选点上方新增关键词搜索框。
+ * 标注表单：地图信息 / 标注信息 两个 Tab，地点搜索直接调用厂商前端 JS SDK。
  *
- * 覆盖：三字段同处一个表单行、搜索框位于地图容器之前且不随表单提交、
- * 搜索走服务端地理编码代理、前端组件 pick 上下文提供 locate 定位能力。
+ * 覆盖：Tab 划分与字段归属、地图信息 Tab 内「经纬度同行 → 地点搜索 → 地图选点」顺序、
+ * 搜索脚本走前端 SDK（不再请求服务端地理编码代理）、编辑页同样生效、
+ * 前端组件三家 SDK 检索分支与腾讯 SDK 地址带 service 服务库。
  */
 class MarkerFormSearchTest extends CmsproMapsTestCase
 {
-    /** 分类、经度、纬度三个字段在同一个表单行内（不是三行）。 */
-    public function test_分类经纬度同行显示(): void
+    /** 表单分为「地图信息」「标注信息」两个 Tab，字段按归属拆分。 */
+    public function test_表单分为地图信息与标注信息两个Tab(): void
     {
         $this->actingAdmin();
 
         $html = $this->get('/admin/cmspro/maps/markers/create')->assertOk()->getContent();
 
-        $this->assertSame(1, preg_match('/class="layui-form-item cmspro-maps-inline-row"(.*?)for="mapKeyword"/s', $html, $m), '未找到分类/经度/纬度同行容器');
-        $row = $m[1];
+        $this->assertStringContainsString('lay-filter="markerTab"', $html);
+        $this->assertStringContainsString('地图信息</li>', $html);
+        $this->assertStringContainsString('标注信息</li>', $html);
 
-        $this->assertStringContainsString('name="category_id"', $row);
-        $this->assertStringContainsString('name="lng"', $row);
-        $this->assertStringContainsString('name="lat"', $row);
-        // 同行内采用自定义弹性单元格，不再使用独占一行的 layui-input-block
-        $this->assertStringNotContainsString('layui-input-block', $row);
+        $mapTabStart = strpos($html, '<div class="layui-tab-item layui-show">');
+        $infoTabStart = strpos($html, '<div class="layui-tab-item">', $mapTabStart === false ? 0 : $mapTabStart);
+        $this->assertNotFalse($mapTabStart, '未找到默认激活的地图信息 Tab');
+        $this->assertNotFalse($infoTabStart, '未找到标注信息 Tab');
+
+        $mapTab = substr($html, $mapTabStart, $infoTabStart - $mapTabStart);
+        $infoTab = substr($html, $infoTabStart);
+
+        // 地图信息 Tab：经度、纬度、地点搜索、地图选点
+        $this->assertStringContainsString('name="lng"', $mapTab);
+        $this->assertStringContainsString('name="lat"', $mapTab);
+        $this->assertStringContainsString('id="mapKeyword"', $mapTab);
+        $this->assertStringContainsString('id="marker-picker"', $mapTab);
+        // 其它字段不得留在地图信息 Tab
+        foreach (['name="title"', 'name="category_id"', 'name="address"', 'name="contact"', 'name="phone"',
+                     'name="image"', 'name="summary"', 'name="link_url"', 'name="extra"',
+                     'name="icon"', 'name="color"', 'name="status"', 'name="sort"'] as $field) {
+            $this->assertStringNotContainsString($field, $mapTab, '地图信息 Tab 不应包含字段：' . $field);
+        }
+
+        // 标注信息 Tab：其余全部表单字段
+        foreach (['name="title"', 'name="category_id"', 'name="address"', 'name="contact"', 'name="phone"',
+                     'name="image"', 'name="summary"', 'name="link_url"', 'name="extra"',
+                     'name="icon"', 'name="color"', 'name="status"', 'name="sort"'] as $field) {
+            $this->assertStringContainsString($field, $infoTab, '标注信息 Tab 缺少字段：' . $field);
+        }
+        // 经纬度与选点只在地图信息 Tab
+        $this->assertStringNotContainsString('name="lng"', $infoTab);
+        $this->assertStringNotContainsString('name="lat"', $infoTab);
+        $this->assertStringNotContainsString('id="mapKeyword"', $infoTab);
+        $this->assertStringNotContainsString('id="marker-picker"', $infoTab);
     }
 
-    /** 搜索框与搜索按钮在地图容器之前，且关键词输入框不参与表单提交。 */
-    public function test_关键词搜索框位于地图选点上方(): void
+    /** 地图信息 Tab 内：经度与纬度同行，下面依次是地点搜索、地图选点。 */
+    public function test_经纬度同行且搜索位于地图选点上方(): void
     {
         $this->actingAdmin();
 
         $html = $this->get('/admin/cmspro/maps/markers/create')->assertOk()->getContent();
+
+        $this->assertSame(1, preg_match('/class="layui-form-item cmspro-maps-inline-row"(.*?)for="mapKeyword"/s', $html, $m), '未找到经度/纬度同行容器');
+        $row = $m[1];
+
+        $this->assertStringContainsString('name="lng"', $row);
+        $this->assertStringContainsString('name="lat"', $row);
+        $this->assertStringNotContainsString('name="category_id"', $row, '分类已移至标注信息 Tab');
+        // 同行内采用自定义弹性单元格，不再使用独占一行的 layui-input-block
+        $this->assertStringNotContainsString('layui-input-block', $row);
 
         $keywordPos = strpos($html, 'id="mapKeyword"');
         $buttonPos = strpos($html, 'id="btnMapSearch"');
+        $resultsPos = strpos($html, 'id="mapSearchResults"');
         $mapPos = strpos($html, 'id="marker-picker"');
 
         $this->assertNotFalse($keywordPos, '缺少关键词搜索框');
         $this->assertNotFalse($buttonPos, '缺少搜索按钮');
+        $this->assertNotFalse($resultsPos, '缺少搜索结果列表容器');
         $this->assertNotFalse($mapPos, '缺少地图选点容器');
         $this->assertLessThan($mapPos, $keywordPos, '搜索框必须位于地图选点容器之前');
         $this->assertLessThan($mapPos, $buttonPos, '搜索按钮必须位于地图选点容器之前');
+        $this->assertLessThan($mapPos, $resultsPos, '搜索结果列表必须位于地图选点容器之前');
+        // 先搜索、再选点：经纬度同行在前
+        $this->assertLessThan($keywordPos, strpos($html, 'class="layui-form-item cmspro-maps-inline-row"'));
 
         // 关键词框不设 name，避免随标注表单一起提交
         $this->assertStringNotContainsString('name="mapKeyword"', $html);
         $this->assertMatchesRegularExpression('/<input type="text" id="mapKeyword" class="layui-input"[^>]*>/', $html);
     }
 
-    /** 搜索脚本已绑定：点击与回车触发，调用服务端地理编码代理并回填定位。 */
-    public function test_搜索脚本调用地理编码并定位地图(): void
+    /** 搜索脚本直接调用前端组件 SDK 检索，不再经过服务端地理编码代理。 */
+    public function test_地点搜索走前端SDK不再依赖服务端代理(): void
     {
         $this->actingAdmin();
 
-        $this->get('/admin/cmspro/maps/markers/create')
-            ->assertOk()
-            ->assertSee('function searchLocation()', false)
-            ->assertSee('mapConfig.geocodeUrl', false)
-            ->assertSee("data: { address: keyword }", false)
+        $response = $this->get('/admin/cmspro/maps/markers/create')->assertOk();
+        $response->assertSee('pickCtx.search(keyword)', false)
             ->assertSee("$('#btnMapSearch').on('click', searchLocation)", false)
             ->assertSee("$('#mapKeyword').on('keydown'", false)
+            ->assertSee('chooseSearchResult', false)
+            ->assertSee('renderSearchResults(list)', false)
             ->assertSee('locateOnMap(lng, lat)', false)
             ->assertSee('pickCtx.locate(lng, lat)', false)
             ->assertSee("$('#lng').val(lng.toFixed(6))", false)
-            ->assertSee("$('#lat').val(lat.toFixed(6))", false);
+            ->assertSee("$('#lat').val(lat.toFixed(6))", false)
+            ->assertSee('element.tabChange(\'markerTab\', 0)', false);
+
+        $html = $response->getContent();
+        // 不再发起服务端地理编码请求（渲染配置中的 geocodeUrl 字段保留，不再被表单脚本使用）
+        $this->assertStringNotContainsString('url: mapConfig.geocodeUrl', $html);
+        $this->assertStringNotContainsString('data: { address: keyword }', $html);
+        $this->assertStringNotContainsString('服务端地图接口未启用', $html);
     }
 
-    /** 编辑页同样带搜索框与同行布局。 */
-    public function test_编辑页同样带同行布局与搜索框(): void
+    /** 编辑页同样带 Tab 布局与地点搜索框。 */
+    public function test_编辑页同样带Tab布局与搜索框(): void
     {
         $this->actingAdmin();
         $marker = \App\Apps\CmsproMaps\Models\MapMarker::create([
@@ -83,16 +132,20 @@ class MarkerFormSearchTest extends CmsproMapsTestCase
 
         $this->get('/admin/cmspro/maps/markers/' . $marker->id . '/edit')
             ->assertOk()
+            ->assertSee('lay-filter="markerTab"', false)
+            ->assertSee('地图信息</li>', false)
+            ->assertSee('标注信息</li>', false)
             ->assertSee('cmspro-maps-inline-row', false)
-            ->assertSee('id="mapKeyword"', false);
+            ->assertSee('id="mapKeyword"', false)
+            ->assertSee('id="marker-picker"', false);
     }
 
-    /** 前端组件 pick 返回的上下文带 locate 方法，三家 SDK 均有定位分支。 */
-    public function test_前端组件提供定位能力(): void
+    /** 前端组件 pick 上下文提供 locate 定位与 search 检索能力，三家 SDK 均有分支。 */
+    public function test_前端组件提供定位与检索能力(): void
     {
         $js = (string) file_get_contents(base_path('app/Apps/CmsproMaps/Assets/js/cmspro-maps.js'));
 
-        $this->assertStringContainsString("var VERSION = '1.0.10';", $js);
+        $this->assertStringContainsString("var VERSION = '1.0.11';", $js);
         $this->assertStringContainsString('function fromInternal(', $js);
         $this->assertStringContainsString('ctx.locate = function (lng, lat)', $js);
         $this->assertStringContainsString('ctx.map.setCenter(new api.LatLng(p.lat, p.lng))', $js, '腾讯定位平移');
@@ -100,6 +153,24 @@ class MarkerFormSearchTest extends CmsproMapsTestCase
         $this->assertStringContainsString('ctx.map.panTo(new api.Point(p.lng, p.lat))', $js, '百度定位平移');
         $this->assertStringContainsString('+ 0.0065', $js, 'GCJ-02 → BD-09 经度偏移');
         $this->assertStringContainsString('+ 0.006', $js, 'GCJ-02 → BD-09 纬度偏移');
+
+        // 前端 SDK 地点检索：三家各自的服务能力
+        $this->assertStringContainsString('ctx.search = function (keyword)', $js);
+        $this->assertStringContainsString('api.service.Suggestion', $js, '腾讯检索走 TMap.service.Suggestion');
+        $this->assertStringContainsString('suggestion.getSuggestions({ keyword: keyword })', $js);
+        $this->assertStringContainsString("api.plugin('AMap.PlaceSearch'", $js, '高德按需加载 PlaceSearch 插件');
+        $this->assertStringContainsString('placeSearch.search(keyword, function (status, result)', $js);
+        $this->assertStringContainsString("new api.LocalSearch('全国', options)", $js, '百度本地检索优先全国范围');
+        $this->assertStringContainsString('searcher.search(keyword)', $js);
+        $this->assertStringContainsString('toInternal(item.lng, item.lat, provider)', $js, '百度 BD-09 结果转内部 GCJ-02');
         $this->assertStringContainsString('CmsproMaps', $js);
+    }
+
+    /** 腾讯 SDK 地址加载 service 服务库，保障 TMap.service 检索可用。 */
+    public function test_腾讯SDK地址加载service服务库(): void
+    {
+        $url = MapProvider::sdkUrl(MapProvider::TENCENT, 'UNIT-TEST-KEY');
+        $this->assertStringContainsString('libraries=service', $url);
+        $this->assertStringContainsString('key=UNIT-TEST-KEY', $url);
     }
 }
