@@ -173,4 +173,15 @@ class MarkerFormSearchTest extends CmsproMapsTestCase
         $this->assertStringContainsString('libraries=service', $url);
         $this->assertStringContainsString('key=UNIT-TEST-KEY', $url);
     }
+
+    /** 标注表单 Tab 容器不裁剪下拉列表：overflow 为 visible，顶部圆角由标题栏自身补齐。 */
+    public function test_表单Tab容器不裁剪下拉列表(): void
+    {
+        $this->actingAdmin();
+
+        $html = $this->get('/admin/cmspro/maps/markers/create')->assertOk()->getContent();
+
+        $this->assertStringContainsString('.cmspro-maps-tab { background: #fff; border: 1px solid var(--cmspro-maps-border); border-radius: var(--cmspro-maps-radius); overflow: visible; }', $html);
+        $this->assertStringContainsString('.cmspro-maps-tab > .layui-tab-title { padding-left: 5px; background: var(--cmspro-maps-bg); border-radius: var(--cmspro-maps-radius) var(--cmspro-maps-radius) 0 0; }', $html);
+    }
 }

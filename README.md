@@ -3,8 +3,8 @@
 | 项目 | 内容 |
 |------|------|
 | 应用 ID | `cmspro.maps` |
-| 文档版本 | 1.0.12 |
-| 应用版本 | 1.0.12 |
+| 文档版本 | 1.0.13 |
+| 应用版本 | 1.0.13 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 官方地址 | https://www.cmspro.cn/apps/cmspro.maps |
 
@@ -104,3 +104,4 @@ php artisan test
 | 1.0.10 | 2026-12-16 | 标注表单：分类 / 经度 / 纬度合并为同一行显示；地图选点上方新增关键词搜索框，经服务端地理编码代理检索并回填经纬度、在地图上定位（组件 `pick()` 返回上下文新增 `locate(lng, lat)`）；新增 5 个回归用例，应用级测试 148 个（534 assertions）；无数据库变更 |
 | 1.0.11 | 2026-12-16 | 标注表单拆分为「地图信息」「标注信息」两个 Tab：地图信息 Tab 内经度 / 纬度同行 → 地点搜索 → 地图选点，其余字段归入标注信息 Tab；地点搜索改走所选厂商前端 JS SDK 的地点检索（腾讯 `TMap.service.Suggestion` / 高德 `AMap.PlaceSearch` / 百度 `BMapGL.LocalSearch`），不再依赖服务端 Web API 代理与服务端密钥；腾讯 SDK 地址增加 `libraries=service`；组件 `pick()` 上下文新增 `search(keyword)`；更新 `MarkerFormSearchTest` 为 6 个回归用例，应用级测试 149 个（594 assertions）；无数据库变更 |
 | 1.0.12 | 2026-12-16 | 标注表单「信息窗图片」新增上传功能：地址输入框右侧「上传图片」按钮调用系统附件上传接口（`/api/admin/attachments/upload`）并回填地址，下方缩略图预览与「移除」按钮，手动输入 http(s) 地址同样实时预览；新增 `MarkerFormImageUploadTest` 4 个回归用例，应用级测试 153 个（628 assertions）；无数据库变更 |
+| 1.0.13 | 2026-12-16 | 修复设置页「地图厂商」Tab 的「默认厂商」下拉被容器裁剪遮挡：`.settings-tab` 由 `overflow: hidden` 改为 `overflow: visible`（顶部圆角改由标题栏补齐），下拉所在表单项加 `.provider-select-item`（`z-index: 30`）并把下拉列表层级抬到 `9999`；标注表单 Tab 容器 `.cmspro-maps-tab` 同步改为 `overflow: visible`，避免同类下拉被裁剪；新增 2 个回归用例，应用级测试 155 个（638 assertions）；无数据库变更 |

@@ -22,9 +22,10 @@
         .key-missing { color: var(--cmspro-maps-warning); font-size: 12px; }
         .config-tips { color: var(--cmspro-maps-text); font-size: 12px; line-height: 1.7; }
 
-        /* Tab 分组：三组配置项共用同一个 form，保存时整表收集 */
-        .settings-tab { background: #fff; border: 1px solid var(--cmspro-maps-border); border-radius: var(--cmspro-maps-radius); overflow: hidden; }
-        .settings-tab > .layui-tab-title { background: var(--cmspro-maps-bg); border-bottom: 1px solid var(--cmspro-maps-border); padding-left: 5px; }
+        /* Tab 分组：三组配置项共用同一个 form，保存时整表收集。
+           不能给容器加 overflow: hidden，否则会裁剪「默认厂商」下拉列表等浮层 */
+        .settings-tab { background: #fff; border: 1px solid var(--cmspro-maps-border); border-radius: var(--cmspro-maps-radius); overflow: visible; }
+        .settings-tab > .layui-tab-title { background: var(--cmspro-maps-bg); border-bottom: 1px solid var(--cmspro-maps-border); padding-left: 5px; border-radius: var(--cmspro-maps-radius) var(--cmspro-maps-radius) 0 0; }
         .settings-tab > .layui-tab-title li { min-width: 0; }
         .settings-tab > .layui-tab-title li i { margin-right: 5px; }
         .settings-tab .layui-tab-content { padding: 20px 15px; }
@@ -34,6 +35,9 @@
         /* 地图厂商：只显示当前所选默认厂商的密钥表单；其余厂商面板隐藏但仍留在表单内，保存时一并提交、已填密钥不丢 */
         .provider-panel { display: none; }
         .provider-panel.is-active { display: block; }
+        /* 默认厂商下拉：抬高层级，避免展开的下拉列表被下方厂商密钥面板或容器遮住 */
+        .provider-select-item { position: relative; z-index: 30; }
+        .provider-select-item .layui-form-select dl { z-index: 9999; }
     </style>
     @include('admin.partials.permission-script')
 </head>
@@ -62,7 +66,7 @@
                                 : 'tencent';
                         @endphp
                         <div class="tab-note">选择本次使用的底图厂商，并填入该厂商的前端 JS SDK 密钥。下方只显示所选厂商的密钥表单；其他厂商已填的密钥会原样保留，切换回来无需重新申请。</div>
-                        <div class="layui-form-item">
+                        <div class="layui-form-item provider-select-item">
                             <label class="layui-form-label" for="provider">默认厂商</label>
                             <div class="layui-input-block">
                                 <select name="provider" id="provider" lay-filter="provider">

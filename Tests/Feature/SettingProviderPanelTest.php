@@ -88,4 +88,20 @@ class SettingProviderPanelTest extends CmsproMapsTestCase
             ->assertSee('.provider-panel { display: none; }', false)
             ->assertSee('.provider-panel.is-active { display: block; }', false);
     }
+
+    /** 默认厂商下拉不被容器裁剪或遮挡：Tab 容器 overflow: visible，下拉所在表单项与下拉列表抬高层级。 */
+    public function test_默认厂商下拉不被容器遮挡(): void
+    {
+        $this->actingAdmin();
+
+        $html = $this->get('/admin/cmspro/maps/settings')->assertOk()->getContent();
+
+        $this->assertStringContainsString('class="layui-form-item provider-select-item"', $html);
+        $this->assertStringContainsString('.settings-tab { background: #fff; border: 1px solid var(--cmspro-maps-border); border-radius: var(--cmspro-maps-radius); overflow: visible; }', $html);
+        $this->assertStringContainsString('.provider-select-item { position: relative; z-index: 30; }', $html);
+        $this->assertStringContainsString('.provider-select-item .layui-form-select dl { z-index: 9999; }', $html);
+        $this->assertStringNotContainsString('border-radius: var(--cmspro-maps-radius); overflow: hidden; }', $html, 'Tab 容器不能再保留 overflow: hidden，否则会裁剪下拉浮层');
+        // 圆角仍保留：标题栏自身补齐顶部圆角
+        $this->assertStringContainsString('border-radius: var(--cmspro-maps-radius) var(--cmspro-maps-radius) 0 0;', $html);
+    }
 }

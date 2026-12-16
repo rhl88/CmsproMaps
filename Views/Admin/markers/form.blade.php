@@ -25,10 +25,11 @@
         .cmspro-maps-form .layui-form-label { width: 110px; white-space: nowrap; }
         .cmspro-maps-form .layui-input-block { margin-left: 120px; left: 0; min-height: 38px; }
 
-        /* 表单 Tab 分组：地图信息 / 标注信息 同属一个表单，保存时整表字段一起提交 */
+        /* 表单 Tab 分组：地图信息 / 标注信息 同属一个表单，保存时整表字段一起提交。
+           不能给容器加 overflow: hidden，否则会裁剪下拉列表等浮层 */
         .cmspro-maps-form .layui-tab { margin: 0; }
-        .cmspro-maps-tab { background: #fff; border: 1px solid var(--cmspro-maps-border); border-radius: var(--cmspro-maps-radius); overflow: hidden; }
-        .cmspro-maps-tab > .layui-tab-title { padding-left: 5px; background: var(--cmspro-maps-bg); }
+        .cmspro-maps-tab { background: #fff; border: 1px solid var(--cmspro-maps-border); border-radius: var(--cmspro-maps-radius); overflow: visible; }
+        .cmspro-maps-tab > .layui-tab-title { padding-left: 5px; background: var(--cmspro-maps-bg); border-radius: var(--cmspro-maps-radius) var(--cmspro-maps-radius) 0 0; }
         .cmspro-maps-tab > .layui-tab-title li { min-width: 0; }
         .cmspro-maps-tab > .layui-tab-title li i { margin-right: 5px; }
         .cmspro-maps-tab > .layui-tab-content { padding: 18px 15px; }
