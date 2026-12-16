@@ -1,8 +1,8 @@
 # CmsPro 地图应用扩展指南
 
-> 版本：1.0.9 | 更新日期：2026-12-16
-> 应用版本：1.0.9 | 应用 ID：`cmspro.maps`
-> 适用应用：CmsproMaps v1.0.9+
+> 版本：1.0.10 | 更新日期：2026-12-16
+> 应用版本：1.0.10 | 应用 ID：`cmspro.maps`
+> 适用应用：CmsproMaps v1.0.10+
 
 ---
 
@@ -249,10 +249,10 @@ app(HookManager::class)->registerAction(
 | 方法 | 说明 |
 |------|------|
 | `CmsproMaps.init(container, config)` | 初始化地图与标注，返回 `Promise`；未配置密钥时显示友好提示 |
-| `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标 |
+| `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标；返回的 `Promise` 解析值为地图上下文，1.0.10 起上下文附带 `locate(lng, lat)`，可按 GCJ-02 坐标平移地图并放置定位标记（不触发选点回调） |
 | `CmsproMaps.toInternal(lng, lat, provider)` | 把厂商坐标转换为 GCJ-02 |
 | `CmsproMaps.toast(message, type)` | 页面级轻提示，`type` 可取 `info` / `success` / `danger` / `warning`，复用页面内的 `aria-live` 容器 |
-| `CmsproMaps.version` | 组件版本号，当前 `1.0.7` |
+| `CmsproMaps.version` | 组件版本号，当前 `1.0.10` |
 
 自动初始化：给容器加 `data-cmspro-maps` 属性，并通过 `window.CMSPRO_MAPS_CONFIG` 或 `data-config`（JSON 字符串）传入配置即可，组件在 `DOMContentLoaded` 时自动调用 `init()`。
 
@@ -263,6 +263,8 @@ app(HookManager::class)->registerAction(
 1.0.5 起，标记图标由每个点位的 `icon` / `color` 动态生成：腾讯 `MultiMarker` 为每个点位建立独立 `MarkerStyle`，高德使用独立 `Icon`，百度通过 `setIcon()` 应用（不支持时保持默认标记）。颜色仅接受 `/^#[0-9a-fA-F]{6}$/`，非法值回退 `#1e9fff`；`icon` 未知值回退水滴形状。因此 `markers` 数组中的 `icon`、`color` 字段现在会真实影响渲染效果。
 
 1.0.7 起，配置新增可选开关 `autoOpenInfo`：为 `true` 时，地图就绪后自动打开第一个点位的信息窗，腾讯 / 高德 / 百度三家均已适配，适用于单点位详情页；默认 `false`，首页与嵌入页不受影响。单点位页 `/{前缀}/{id}` 由服务端注入该开关，同时把 `center` 设为目标点位（与 `markers[0]` 同坐标系，百度底图同为 BD-09，不做二次转换），并在地图上方渲染详情卡片。扩展应用自行调用 `CmsproMaps.init()` 时也可传入该开关，既有方法签名保持不变。
+
+1.0.10 起，`CmsproMaps.pick()` 解析出的地图上下文新增 `locate(lng, lat)`：入参为内部 GCJ-02 坐标，组件按当前厂商转换为地图坐标（百度自动 GCJ-02 → BD-09，与后端 `CoordinateConverter::forProvider()` 一致）后平移地图并放置橙红色定位标记，重复调用会替换上一个定位标记；不触发选点回调。后台标注表单的「地点搜索」即用它把地理编码结果标到地图上，扩展应用做地址搜索、外部跳转定位时可直接复用。组件版本号同步 1.0.10，既有方法签名与行为保持不变。
 
 ## 七、Blade 片段
 
@@ -348,3 +350,4 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 | 1.0.7 | 2026-11-07 | 开发团队 | 组件新增可选配置 `autoOpenInfo`（地图就绪后自动打开首个点位信息窗，三家 SDK 均适配）；单点位页由服务端注入该开关并把 `center` 设为目标点位，页面另渲染标注详情卡片；首页与嵌入页行为不变，默认 `false`；组件版本号同步 1.0.7。四类扩展接口的既有方法签名与行为保持不变 |
 | 1.0.8 | 2026-11-07 | 开发团队 | 后台应用设置页改为三个 Tab 分组（地图厂商 / 默认视图 / 服务端 Web API 代理），配置项与接口不变。四类扩展接口的既有方法签名与行为保持不变 |
 | 1.0.9 | 2026-12-16 | 开发团队 | 设置页「地图厂商」Tab 只显示当前默认厂商的密钥表单，隐藏面板仍随表单提交；纯后台界面调整，配置项与接口不变。四类扩展接口的既有方法签名与行为保持不变 |
+| 1.0.10 | 2026-12-16 | 开发团队 | `pick()` 解析出的地图上下文新增 `locate(lng, lat)`（GCJ-02 入参，平移地图并放置定位标记，三家 SDK 适配）；后台标注表单分类 / 经度 / 纬度同行显示并新增关键词搜索定位；组件版本号同步 1.0.10。四类扩展接口的既有方法签名与行为保持不变 |

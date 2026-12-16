@@ -13,7 +13,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.7';
+    var VERSION = '1.0.10';
     var SDK_CACHE = {};
     var DEFAULT_MARKER_COLOR = '#1e9fff';
     var BAIDU_CALLBACK = '__cmsproMapsBaiduReady';
@@ -399,6 +399,14 @@
         return { lng: z * Math.cos(theta), lat: z * Math.sin(theta) };
     }
 
+    /** GCJ-02 → 目标厂商地图坐标（百度底图为 BD-09；与后端 CoordinateConverter::forProvider 一致）。 */
+    function fromInternal(lng, lat, provider) {
+        if (provider !== 'baidu') return { lng: lng, lat: lat };
+        var z = Math.sqrt(lng * lng + lat * lat) + 0.00002 * Math.sin(lat * Math.PI * 3000 / 180);
+        var theta = Math.atan2(lat, lng) + 0.000003 * Math.cos(lng * Math.PI * 3000 / 180);
+        return { lng: z * Math.cos(theta) + 0.0065, lat: z * Math.sin(theta) + 0.006 };
+    }
+
     /**
      * 初始化地图。
      * @param {HTMLElement} container 地图容器（必须有固定高度）
@@ -429,6 +437,8 @@
 
     /**
      * 地图选点（后台表单用）：点击地图后回调内部 GCJ-02 坐标。
+     * 返回的地图上下文附带 locate(lng, lat)：按 GCJ-02 坐标平移地图并放置定位标记，
+     * 供关键词搜索等场景「先定位再微调」，不触发选点回调。
      * @param {Function} callback function (lng, lat)
      */
     function pick(container, options, callback) {
@@ -444,6 +454,65 @@
         return loadSdk(config).then(function (api) {
             var ctx = createMap(container, config, api);
             var provider = config.provider;
+            var pin = null;
+
+            /** 清除上一次的定位标记（搜索定位会反复调用）。 */
+            function clearPin() {
+                if (!pin) return;
+                try {
+                    if (provider === 'tencent' && typeof pin.setMap === 'function') {
+                        pin.setMap(null);
+                    } else if (provider === 'amap' && typeof pin.setMap === 'function') {
+                        pin.setMap(null);
+                    } else if (provider === 'baidu' && typeof ctx.map.removeOverlay === 'function') {
+                        ctx.map.removeOverlay(pin);
+                    }
+                } catch (e) { /* 标记已随地图销毁时忽略 */ }
+                pin = null;
+            }
+
+            ctx.provider = provider;
+            ctx.locate = function (lng, lat) {
+                lng = Number(lng);
+                lat = Number(lat);
+                if (!isFinite(lng) || !isFinite(lat)) return;
+                var p = fromInternal(lng, lat, provider);
+                clearPin();
+
+                if (provider === 'tencent') {
+                    ctx.map.setCenter(new api.LatLng(p.lat, p.lng));
+                    pin = new api.MultiMarker({
+                        map: ctx.map,
+                        styles: {
+                            search_pin: new api.MarkerStyle({
+                                width: 26, height: 34, anchor: { x: 13, y: 34 },
+                                src: markerSvg({ icon: 'default', color: '#ff5722' })
+                            })
+                        },
+                        geometries: [{ id: 'search_pin', styleId: 'search_pin', position: new api.LatLng(p.lat, p.lng) }]
+                    });
+                } else if (provider === 'amap') {
+                    ctx.map.setCenter([p.lng, p.lat]);
+                    pin = new api.Marker({
+                        map: ctx.map,
+                        position: [p.lng, p.lat],
+                        icon: new api.Icon({
+                            size: new api.Size(26, 34),
+                            image: markerSvg({ icon: 'default', color: '#ff5722' }),
+                            imageSize: new api.Size(26, 34)
+                        })
+                    });
+                } else {
+                    ctx.map.panTo(new api.Point(p.lng, p.lat));
+                    pin = new api.Marker(new api.Point(p.lng, p.lat));
+                    try {
+                        if (api.Icon && api.Size) {
+                            pin.setIcon(new api.Icon(markerSvg({ icon: 'default', color: '#ff5722' }), new api.Size(26, 34)));
+                        }
+                    } catch (e) { /* 百度 GL 部分版本不支持自定义 Icon 时保持默认标记 */ }
+                    ctx.map.addOverlay(pin);
+                }
+            };
 
             if (provider === 'tencent') {
                 ctx.map.on('click', function (evt) {

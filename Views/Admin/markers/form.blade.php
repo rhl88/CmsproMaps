@@ -38,6 +38,17 @@
             color: var(--cmspro-maps-text); vertical-align: middle;
         }
         .cmspro-maps-color-preview:focus-visible { outline: 2px solid var(--cmspro-maps-info); outline-offset: 2px; }
+
+        /* 分类 / 经度 / 纬度 同一行：三格等分自适应，窄屏自动换行 */
+        .cmspro-maps-inline-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+        .cmspro-maps-inline-row .cmspro-maps-cell { display: flex; align-items: center; flex: 1 1 180px; min-width: 0; }
+        .cmspro-maps-form .cmspro-maps-inline-row .layui-form-label { width: auto; flex: none; padding: 9px 8px; }
+        .cmspro-maps-inline-row .cmspro-maps-control { flex: 1; min-width: 0; }
+
+        /* 地图选点上方：关键词搜索栏 */
+        .cmspro-maps-search { display: flex; gap: 8px; }
+        .cmspro-maps-search .layui-input { flex: 1; min-width: 0; }
+        .cmspro-maps-search .layui-btn { flex: none; }
     </style>
     @include('admin.partials.permission-script')
 </head>
@@ -49,33 +60,46 @@
             <label class="layui-form-label" for="title">标注名称 <span class="cmspro-maps-required" aria-hidden="true">*</span></label>
             <div class="layui-input-block"><input type="text" name="title" id="title" lay-verify="required" autocomplete="off" class="layui-input" maxlength="120" placeholder="请输入标注名称"></div>
         </div>
-        <div class="layui-form-item">
-            <label class="layui-form-label" for="category_id">分类</label>
-            <div class="layui-input-block">
-                <select name="category_id" id="category_id" aria-label="分类">
-                    <option value="">请选择分类</option>
-                    @foreach ($categories as $category)
-                        @if ((int) $category['id'] === (int) $selectedCategoryId)
-                            <option value="{{ $category['id'] }}" selected>{{ $category['name'] }}</option>
-                        @else
-                            <option value="{{ $category['id'] }}">{{ $category['name'] }}</option>
-                        @endif
-                    @endforeach
-                </select>
+        {{-- 分类 / 经度 / 纬度 同一行显示 --}}
+        <div class="layui-form-item cmspro-maps-inline-row">
+            <div class="cmspro-maps-cell">
+                <label class="layui-form-label" for="category_id">分类</label>
+                <div class="cmspro-maps-control">
+                    <select name="category_id" id="category_id" aria-label="分类">
+                        <option value="">请选择分类</option>
+                        @foreach ($categories as $category)
+                            @if ((int) $category['id'] === (int) $selectedCategoryId)
+                                <option value="{{ $category['id'] }}" selected>{{ $category['name'] }}</option>
+                            @else
+                                <option value="{{ $category['id'] }}">{{ $category['name'] }}</option>
+                            @endif
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div class="cmspro-maps-cell">
+                <label class="layui-form-label" for="lng">经度 <span class="cmspro-maps-required" aria-hidden="true">*</span></label>
+                <div class="cmspro-maps-control"><input type="text" name="lng" id="lng" lay-verify="required" autocomplete="off" class="layui-input" placeholder="请输入 GCJ-02 经度"></div>
+            </div>
+            <div class="cmspro-maps-cell">
+                <label class="layui-form-label" for="lat">纬度 <span class="cmspro-maps-required" aria-hidden="true">*</span></label>
+                <div class="cmspro-maps-control"><input type="text" name="lat" id="lat" lay-verify="required" autocomplete="off" class="layui-input" placeholder="请输入 GCJ-02 纬度"></div>
             </div>
         </div>
+        {{-- 地图选点上方：关键词搜索框，搜索后回填经纬度并在地图上定位 --}}
         <div class="layui-form-item">
-            <label class="layui-form-label" for="lng">经度 <span class="cmspro-maps-required" aria-hidden="true">*</span></label>
-            <div class="layui-input-block"><input type="text" name="lng" id="lng" lay-verify="required" autocomplete="off" class="layui-input" placeholder="请输入 GCJ-02 经度"></div>
-        </div>
-        <div class="layui-form-item">
-            <label class="layui-form-label" for="lat">纬度 <span class="cmspro-maps-required" aria-hidden="true">*</span></label>
-            <div class="layui-input-block"><input type="text" name="lat" id="lat" lay-verify="required" autocomplete="off" class="layui-input" placeholder="请输入 GCJ-02 纬度"></div>
+            <label class="layui-form-label" for="mapKeyword">地点搜索</label>
+            <div class="layui-input-block">
+                <div class="cmspro-maps-search">
+                    <input type="text" id="mapKeyword" class="layui-input" autocomplete="off" aria-label="地点关键词" placeholder="输入地点名称或地址，回车或点击搜索定位">
+                    <button type="button" class="layui-btn layui-btn-normal" id="btnMapSearch"><i class="fa fa-search" aria-hidden="true"></i> 搜索</button>
+                </div>
+            </div>
         </div>
         <div class="layui-form-item">
             <label class="layui-form-label">地图选点</label>
             <div class="layui-input-block">
-                <div class="cmspro-maps-picker-hint">在地图上单击即可回填经纬度（自动转换为内部 GCJ-02 坐标）</div>
+                <div class="cmspro-maps-picker-hint">可先在上方搜索地点定位并回填经纬度，也可直接在地图上单击选点（自动转换为内部 GCJ-02 坐标）</div>
                 <div id="marker-picker" class="cmspro-maps-container cmspro-maps-picker" aria-label="地图选点区域"></div>
             </div>
         </div>
@@ -219,10 +243,73 @@ layui.use(['form', 'layer', 'jquery'], function () {
     }
 
     var mapConfig = @json($mapConfig, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    var pickCtx = null;
+    var searching = false;
     CmsproMaps.pick(document.getElementById('marker-picker'), mapConfig, function (lng, lat) {
         $('#lng').val(lng.toFixed(6));
         $('#lat').val(lat.toFixed(6));
         layer.msg('已选取坐标', { icon: 1, time: 800 });
+    }).then(function (ctx) {
+        pickCtx = ctx;
+    });
+
+    /** 按内部 GCJ-02 坐标把选点地图定位并放置标记；地图未就绪时静默跳过，不影响经纬度回填。 */
+    function locateOnMap(lng, lat) {
+        if (pickCtx && typeof pickCtx.locate === 'function') {
+            try {
+                pickCtx.locate(lng, lat);
+            } catch (e) { /* 定位标记绘制失败不影响经纬度回填 */ }
+        }
+    }
+
+    /** 关键词搜索：经服务端地理编码代理取坐标，回填经纬度并在地图上定位。 */
+    function searchLocation() {
+        var keyword = String($('#mapKeyword').val() || '').replace(/^\s+|\s+$/g, '');
+        if (!keyword) {
+            layer.msg('请输入地点名称或地址', { icon: 0 });
+            $('#mapKeyword').trigger('focus');
+            return;
+        }
+        if (searching) { return; }
+        searching = true;
+        var loadIndex = layer.load(2);
+        $.ajax({
+            url: mapConfig.geocodeUrl,
+            type: 'GET',
+            dataType: 'json',
+            data: { address: keyword },
+            success: function (res) {
+                if (!res || res.code !== 0 || !res.data) {
+                    layer.msg((res && res.message) || '未找到匹配的地点', { icon: 2 });
+                    return;
+                }
+                var lng = Number(res.data.lng);
+                var lat = Number(res.data.lat);
+                if (!isFinite(lng) || !isFinite(lat) || (lng === 0 && lat === 0)) {
+                    layer.msg('未找到该地点的有效坐标', { icon: 2 });
+                    return;
+                }
+                $('#lng').val(lng.toFixed(6));
+                $('#lat').val(lat.toFixed(6));
+                locateOnMap(lng, lat);
+                layer.msg('已定位：' + (res.data.formatted_address || keyword), { icon: 1, time: 1500 });
+            },
+            error: function (xhr) {
+                showError(xhr);
+            },
+            complete: function () {
+                layer.close(loadIndex);
+                searching = false;
+            }
+        });
+    }
+
+    $('#btnMapSearch').on('click', searchLocation);
+    $('#mapKeyword').on('keydown', function (e) {
+        if (e.key === 'Enter' || e.keyCode === 13) {
+            e.preventDefault(); // 回车只触发搜索，不提交整个表单
+            searchLocation();
+        }
     });
 
     form.on('submit(save)', function (data) {

@@ -1,7 +1,7 @@
 # 地图应用 · 特性清单
 
-> 版本：1.0.9 | 更新日期：2026-12-16
-> 应用版本：1.0.9 | 应用 ID：`cmspro.maps`
+> 版本：1.0.10 | 更新日期：2026-12-16
+> 应用版本：1.0.10 | 应用 ID：`cmspro.maps`
 
 > 本文档整理本应用覆盖的 CmsPro v5 框架特性，并标注对应实现位置，作为后续开发与二次开发的参考。
 
@@ -124,7 +124,7 @@
 | 61 | 官方 SDK 地址 | 固定官方域名，密钥由使用者在开放平台申请后从配置读取，代码不内置密钥 | `Services/MapProvider::sdkUrl()` |
 | 62 | 坐标系统一 | 内部 GCJ-02，百度底图输出前转 BD-09，支持 WGS-84 / BD-09 输入 | `Services/CoordinateConverter.php` |
 | 63 | 高德安全密钥 | JS API 2.0 强制 `securityJsCode`，在 SDK 加载前注入 | `Services/MapProvider::securityConfig()`、`Assets/js/cmspro-maps.js` |
-| 64 | 统一 JS 组件 | `CmsproMaps.init()` / `pick()` / `toInternal()` / `toast()` 屏蔽三家 SDK 差异 | `Assets/js/cmspro-maps.js` |
+| 64 | 统一 JS 组件 | `CmsproMaps.init()` / `pick()`（返回上下文带 `locate(lng, lat)` 定位）/ `toInternal()` / `toast()` 屏蔽三家 SDK 差异 | `Assets/js/cmspro-maps.js` |
 | 65 | 骨架屏与 Toast | 加载官方 SDK 前渲染骨架屏，失败或未配置密钥时给出语义色轻提示 | `Assets/js/cmspro-maps.js`、`Assets/css/cmspro-maps.css` |
 | 66 | 信息窗 | 标题、地址、联系人、电话、图片、简介、附加文本、跳转链接，全部转义输出 | `Assets/js/cmspro-maps.js` |
 | 67 | 服务端 Web API 代理 | 地理编码 / 逆地理编码，官方固定域名、参数白名单、超时与降级 | `Services/GeocodeService.php` |
@@ -168,3 +168,4 @@
 | 1.0.7 | 2026-11-07 | 单点位页直接展示标注详情卡片（标题、图片、地址、联系人、电话、简介、扩展信息、跳转链接，字段与信息窗一致；文本转义、图片与链接仅允许 http(s)）；地图以该点位为中心并自动打开信息窗，三家 SDK 分别适配；标注不存在 / 停用时显示友好提示而非空地图；新增 11 个回归用例，应用级测试增至 138 个（466 assertions）；无数据库变更 |
 | 1.0.8 | 2026-11-07 | 应用设置页改为「地图厂商 / 默认视图 / 服务端 Web API 代理」三个 Tab 分组（`Views/Admin/settings/index.blade.php`），三组配置共用同一表单与保存按钮；应用图标重绘；无数据库变更，138 个用例全部通过 |
 | 1.0.9 | 2026-12-16 | 设置页「地图厂商」Tab 只显示当前默认厂商的密钥表单：三个厂商表单包在 `.provider-panel[data-provider]` 面板内，首屏由后端给所选厂商加 `.is-active`（未配置或非法值回退腾讯），前端监听 `form.on('select(provider)')` 切换显示；隐藏面板仍在 DOM 与表单内，保存时字段一并提交、其他厂商已填密钥不丢；新增 `SettingProviderPanelTest` 5 个回归用例，应用级测试 143 个（498 assertions）；无数据库变更 |
+| 1.0.10 | 2026-12-16 | 标注表单：分类 / 经度 / 纬度合并到同一行（`.cmspro-maps-inline-row` 弹性三格，窄屏自动换行）；地图选点上方新增关键词搜索框（`#mapKeyword` + `#btnMapSearch`，回车或点击触发），调用 `mapConfig.geocodeUrl`（服务端地理编码代理）取 GCJ-02 坐标，回填经纬度并调用 `pick()` 上下文的 `locate(lng, lat)` 平移地图与放置定位标记（腾讯 / 高德 / 百度分别适配，百度做 GCJ-02 → BD-09 转换）；组件版本号同步 1.0.10；新增 `MarkerFormSearchTest` 5 个回归用例，应用级测试 148 个（534 assertions）；无数据库变更 |
