@@ -19,6 +19,7 @@ return [
     'default_zoom'        => '12',
     'access_path'         => 'cmspro-maps',
     'allow_embed'         => '1',
+    'user_enabled'        => '1',
     'server_api_enabled'  => '0',
     'enable_hook_log'     => '0',
     'tencent_server_key'  => '',

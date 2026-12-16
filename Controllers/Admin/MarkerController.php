@@ -93,11 +93,33 @@ class MarkerController extends Controller
         ];
         $paginator = $this->markers->paginate($filters, $perPage);
 
+        // 添加人：关联前台用户表，填充昵称 / 用户名；无归属用户的为后台添加
+        $items = collect($paginator->items());
+        $userIds = $items->pluck('user_id')->filter()->map(fn ($id) => (int) $id)->unique()->values();
+        $users = $userIds->isEmpty()
+            ? collect()
+            : \App\Models\User::whereIn('id', $userIds)->get(['id', 'username', 'nickname'])->keyBy('id');
+        $data = $items->map(function (MapMarker $marker) use ($users) {
+            $row = $marker->toArray();
+            $userId = (int) ($marker->user_id ?? 0);
+            if ($userId > 0) {
+                $user = $users->get($userId);
+                $name = $user ? trim((string) ($user->nickname ?: $user->username)) : ('用户#' . $userId);
+                $row['creator_type'] = 'user';
+                $row['creator_name'] = '前台：' . ($name !== '' ? $name : ('用户#' . $userId));
+            } else {
+                $row['creator_type'] = 'admin';
+                $row['creator_name'] = '后台添加';
+            }
+
+            return $row;
+        })->values()->all();
+
         return response()->json([
             'code'  => 0,
             'msg'   => '',
             'count' => $paginator->total(),
-            'data'  => $paginator->items(),
+            'data'  => $data,
         ]);
     }
 

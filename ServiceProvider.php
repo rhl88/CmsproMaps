@@ -87,7 +87,7 @@ class ServiceProvider extends BaseServiceProvider
             ->group(base_path(self::APP_PATH . '/Routes/admin.php'));
 
         Route::prefix('user/cmspro/maps')
-            ->middleware(['web', 'auth:web'])
+            ->middleware(['web', 'auth:web', \App\Apps\CmsproMaps\Http\Middleware\EnsureUserCenterEnabled::class])
             ->name('cmspro.maps.user.')
             ->group(base_path(self::APP_PATH . '/Routes/user.php'));
 

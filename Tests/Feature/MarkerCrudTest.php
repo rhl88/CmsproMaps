@@ -117,6 +117,28 @@ class MarkerCrudTest extends CmsproMapsTestCase
         $this->assertSame('我的点位', $res->json('data.0.title'));
     }
 
+    /** 后台列表返回添加人：无归属用户显示「后台添加」，前台用户点位显示「前台：昵称」。 */
+    public function test_后台列表显示添加人来源(): void
+    {
+        $this->actingAdmin();
+        $owner = \App\Models\User::create([
+            'username' => 'front_' . uniqid(),
+            'password' => bcrypt('123456'),
+            'nickname' => '张三',
+            'status'   => 1,
+        ]);
+        MapMarker::create($this->markerData(['title' => '后台点位', 'user_id' => null]));
+        MapMarker::create($this->markerData(['title' => '前台点位', 'user_id' => $owner->id]));
+
+        $res = $this->getJson('/admin/cmspro/maps/api/markers')->assertOk()->assertJson(['code' => 0]);
+        $rows = collect($res->json('data'))->keyBy('title');
+
+        $this->assertSame('后台添加', $rows['后台点位']['creator_name']);
+        $this->assertSame('admin', $rows['后台点位']['creator_type']);
+        $this->assertSame('前台：张三', $rows['前台点位']['creator_name']);
+        $this->assertSame('user', $rows['前台点位']['creator_type']);
+    }
+
     public function test_应用设置保存密钥时落库为密文(): void
     {
         $this->actingAdmin();

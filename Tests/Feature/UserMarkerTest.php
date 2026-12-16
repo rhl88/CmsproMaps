@@ -25,7 +25,11 @@ class UserMarkerTest extends CmsproMapsTestCase
             ->assertSee('lay-event="del"', false)
             ->assertSee('/user/cmspro/maps/markers/create', false)
             ->assertSee("/user/cmspro/maps/markers/' + obj.data.id + '/edit", false)
-            ->assertSee('/user/cmspro/maps/api/markers', false);
+            ->assertSee('/user/cmspro/maps/api/markers', false)
+            // 标注名称链接到前台单点位页，路径前缀取设置项 access_path
+            ->assertSee('cmspro-maps-title-link', false)
+            ->assertSee("FRONT_BASE + '/' + encodeURIComponent(d.id)", false)
+            ->assertSee('var FRONT_BASE = ', false);
     }
 
     /** 用户端新增页可访问，复用表单但使用用户端接口且不提供附件上传/选择按钮。 */
@@ -67,6 +71,52 @@ class UserMarkerTest extends CmsproMapsTestCase
         $this->actingAs($other, 'web');
         $this->get('/user/cmspro/maps/markers/' . $marker->id . '/edit')
             ->assertDontSee('本人点位');
+    }
+
+    /** 设置页「基本设置」提供用户端开关；关闭后菜单禁用且用户端路由拒绝访问，重新开启后恢复。 */
+    public function test_用户端开关控制菜单状态与访问(): void
+    {
+        $admin = $this->actingAdmin();
+        $menuId = \Illuminate\Support\Facades\DB::table('admin_menus')->insertGetId([
+            'parent_id'     => 0,
+            'name'          => '我的地图',
+            'icon'          => 'fa fa-map',
+            'path'          => '',
+            'type'          => 1,
+            'visible'       => 1,
+            'sort'          => 120,
+            'status'        => 1,
+            'terminal_type' => 'user',
+            'app_id'        => 'cmspro.maps',
+            'create_time'   => now(),
+            'update_time'   => now(),
+        ]);
+
+        $this->get('/admin/cmspro/maps/settings')
+            ->assertOk()
+            ->assertSee('基本设置')
+            ->assertSee('用户端开关')
+            ->assertSee('name="user_enabled"', false);
+
+        $this->putJson('/admin/cmspro/maps/api/settings', ['user_enabled' => '0'])
+            ->assertOk()
+            ->assertJson(['code' => 0]);
+        $this->assertFalse(app(\App\Apps\CmsproMaps\Services\SettingService::class)->userEnabled());
+        $this->assertSame(0, (int) \Illuminate\Support\Facades\DB::table('admin_menus')->where('id', $menuId)->value('status'));
+
+        $user = $this->actingUser();
+        $this->get('/user/cmspro/maps/markers')->assertStatus(403);
+        $this->getJson('/user/cmspro/maps/api/markers')->assertJson(['code' => 40301]);
+
+        $this->actingAs($admin, 'admin');
+        $this->putJson('/admin/cmspro/maps/api/settings', ['user_enabled' => '1'])
+            ->assertOk()
+            ->assertJson(['code' => 0]);
+        $this->assertTrue(app(\App\Apps\CmsproMaps\Services\SettingService::class)->userEnabled());
+        $this->assertSame(1, (int) \Illuminate\Support\Facades\DB::table('admin_menus')->where('id', $menuId)->value('status'));
+
+        $this->actingAs($user, 'web');
+        $this->get('/user/cmspro/maps/markers')->assertOk();
     }
 
     /** 用户端详情接口仅本人可见，新增 / 修改 / 删除均归属本人且可闭环。 */

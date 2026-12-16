@@ -171,6 +171,7 @@ layui.use(['table', 'form', 'layer', 'jquery'], function () {
             { field: 'lng', title: '经度', width: 120 },
             { field: 'lat', title: '纬度', width: 120 },
             { field: 'address', title: '地址', minWidth: 160 },
+            { field: 'creator_name', title: '添加人', width: 140 },
             { field: 'status', title: '状态', width: 90, templet: '#statusTpl' },
             { field: 'create_time', title: '创建时间', width: 170 },
             { title: '操作', width: 150, fixed: 'right', templet: '#rowBar' }

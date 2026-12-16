@@ -19,7 +19,7 @@ class SettingService
     /** 设置接口允许写入的配置项白名单（与 manifest.json 的 config_groups 逐项对应）。 */
     public const ALLOWED_KEYS = [
         'provider', 'tencent_js_key', 'tencent_js_sk', 'amap_js_key', 'amap_security_code', 'baidu_js_ak',
-        'default_lng', 'default_lat', 'default_zoom', 'access_path', 'allow_embed',
+        'default_lng', 'default_lat', 'default_zoom', 'access_path', 'allow_embed', 'user_enabled',
         'server_api_enabled', 'enable_hook_log', 'tencent_server_key', 'amap_server_key',
         'baidu_server_ak', 'http_timeout',
     ];
@@ -62,6 +62,7 @@ class SettingService
     {
         $groupMap = $this->resolveConfigGroupMap();
         $changed = [];
+        $previousUserEnabled = $this->userEnabled();
 
         foreach ($values as $key => $value) {
             if (! in_array($key, self::ALLOWED_KEYS, true)) {
@@ -95,6 +96,30 @@ class SettingService
         }
 
         $this->forget($changed);
+
+        // 用户端开关变化时同步本应用的 user 菜单状态（1 启用显示，0 禁用隐藏）
+        if (in_array('user_enabled', $changed, true) && $previousUserEnabled !== $this->userEnabled()) {
+            $this->syncUserMenus($this->userEnabled());
+        }
+    }
+
+    /** 用户端（「我的地图 / 我的点位」）是否开启，默认开启。 */
+    public function userEnabled(): bool
+    {
+        return (string) $this->get('user_enabled', '1') === '1';
+    }
+
+    /** 同步本应用用户端菜单状态：开启置为启用，关闭置为禁用。 */
+    private function syncUserMenus(bool $enabled): void
+    {
+        try {
+            \Illuminate\Support\Facades\DB::table('admin_menus')
+                ->where('app_id', ServiceProvider::APP_ID)
+                ->where('terminal_type', 'user')
+                ->update(['status' => $enabled ? 1 : 0]);
+        } catch (\Throwable $e) {
+            // 安装前数据表可能不存在，忽略即可
+        }
     }
 
     /** 清除配置缓存，使保存后即时生效。 */

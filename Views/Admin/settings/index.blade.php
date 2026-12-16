@@ -51,14 +51,27 @@
         <div class="layui-col-md12">
             <div class="layui-tab layui-tab-brief settings-tab" lay-filter="settingsTab">
                 <ul class="layui-tab-title">
-                    <li class="layui-this"><i class="fa fa-map" aria-hidden="true"></i>地图厂商</li>
+                    <li class="layui-this"><i class="fa fa-cog" aria-hidden="true"></i>基本设置</li>
+                    <li><i class="fa fa-map" aria-hidden="true"></i>地图厂商</li>
                     <li><i class="fa fa-crosshairs" aria-hidden="true"></i>默认视图</li>
                     <li><i class="fa fa-server" aria-hidden="true"></i>服务端 Web API 代理</li>
                 </ul>
                 <div class="layui-tab-content">
 
-                    {{-- ========== Tab 1：地图厂商（provider + 4 个前端密钥） ========== --}}
+                    {{-- ========== Tab 0：基本设置（用户端开关） ========== --}}
                     <div class="layui-tab-item layui-show">
+                        <div class="tab-note">应用基础功能开关，保存后即时生效。</div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label" for="user_enabled">用户端开关</label>
+                            <div class="layui-input-block">
+                                <input type="checkbox" name="user_enabled" id="user_enabled" value="1" lay-skin="switch" lay-text="开启|关闭" @checked(($values['user_enabled'] ?? '1') === '1')>
+                                <div class="config-tips">开启后用户端菜单显示「我的地图 / 我的点位」并允许访问；关闭后禁用并隐藏该菜单，直接访问用户端地址也会被拒绝。</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- ========== Tab 1：地图厂商（provider + 4 个前端密钥） ========== --}}
+                    <div class="layui-tab-item">
                         @php
                             // 默认厂商取已保存值；未配置或非法值回退腾讯（与下拉首项一致）
                             $currentProvider = in_array(($values['provider'] ?? ''), ['tencent', 'amap', 'baidu'], true)
@@ -254,7 +267,7 @@ layui.use(['form', 'element', 'layer', 'jquery'], function () {
         var payload = data.field;
 
         // 开关未勾选时不会被 serialize 收集，按 :checked 显式转 '1'/'0'
-        var switchFields = ['allow_embed', 'server_api_enabled', 'enable_hook_log'];
+        var switchFields = ['allow_embed', 'user_enabled', 'server_api_enabled', 'enable_hook_log'];
         switchFields.forEach(function (key) {
             payload[key] = $('input[name="' + key + '"]').prop('checked') ? '1' : '0';
         });

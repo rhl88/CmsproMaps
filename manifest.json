@@ -2,7 +2,7 @@
     "id": "cmspro.maps",
     "name": "地图",
     "description": "统一封装腾讯、高德、百度三家合规地图：后台管理位置标注与信息窗，前台独立展示页与 iframe 嵌入页，提供 Service、钩子点、独立 JS 组件、Blade 片段与辅助函数供任意应用复用；支持服务端 Web API 代理（地理编码 / 逆地理编码）。密钥由使用者自行到各开放平台申请并在应用设置中填写，代码不内置任何密钥。",
-    "version": "1.0.20",
+    "version": "1.0.21",
     "author": "CmsPro",
     "author_url": "https://www.cmspro.cn",
     "icon": "fa fa-map",
@@ -174,6 +174,13 @@
                     "type": "switch",
                     "value": "1",
                     "tips": "关闭后嵌入页返回 404，可避免点位数据被外部页面随意引用"
+                },
+                {
+                    "name": "user_enabled",
+                    "title": "启用用户端",
+                    "type": "switch",
+                    "value": "1",
+                    "tips": "开启后用户端显示「我的地图 / 我的点位」菜单并允许访问；关闭后禁用并隐藏用户端菜单，用户端路由禁止访问"
                 },
                 {
                     "name": "server_api_enabled",
