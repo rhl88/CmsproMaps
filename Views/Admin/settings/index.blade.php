@@ -31,6 +31,9 @@
         .settings-tab .layui-tab-item .layui-form-item:last-child { margin-bottom: 0; }
         /* 每个面板顶部的一行说明，替代原先的 card-header */
         .tab-note { color: var(--cmspro-maps-text); font-size: 12px; line-height: 1.7; padding: 0 0 15px 110px; margin-bottom: 15px; border-bottom: 1px dashed var(--cmspro-maps-border); }
+        /* 地图厂商：只显示当前所选默认厂商的密钥表单；其余厂商面板隐藏但仍留在表单内，保存时一并提交、已填密钥不丢 */
+        .provider-panel { display: none; }
+        .provider-panel.is-active { display: block; }
     </style>
     @include('admin.partials.permission-script')
 </head>
@@ -52,54 +55,72 @@
 
                     {{-- ========== Tab 1：地图厂商（provider + 4 个前端密钥） ========== --}}
                     <div class="layui-tab-item layui-show">
-                        <div class="tab-note">选择本次使用的底图厂商，并填入该厂商的前端 JS SDK 密钥。三家密钥可并存，切换厂商时无需重新申请。</div>
+                        @php
+                            // 默认厂商取已保存值；未配置或非法值回退腾讯（与下拉首项一致）
+                            $currentProvider = in_array(($values['provider'] ?? ''), ['tencent', 'amap', 'baidu'], true)
+                                ? $values['provider']
+                                : 'tencent';
+                        @endphp
+                        <div class="tab-note">选择本次使用的底图厂商，并填入该厂商的前端 JS SDK 密钥。下方只显示所选厂商的密钥表单；其他厂商已填的密钥会原样保留，切换回来无需重新申请。</div>
                         <div class="layui-form-item">
                             <label class="layui-form-label" for="provider">默认厂商</label>
                             <div class="layui-input-block">
-                                <select name="provider" id="provider">
-                                    <option value="tencent" @selected(($values['provider'] ?? '') === 'tencent')>腾讯地图</option>
-                                    <option value="amap" @selected(($values['provider'] ?? '') === 'amap')>高德地图</option>
-                                    <option value="baidu" @selected(($values['provider'] ?? '') === 'baidu')>百度地图</option>
+                                <select name="provider" id="provider" lay-filter="provider">
+                                    <option value="tencent" @selected($currentProvider === 'tencent')>腾讯地图</option>
+                                    <option value="amap" @selected($currentProvider === 'amap')>高德地图</option>
+                                    <option value="baidu" @selected($currentProvider === 'baidu')>百度地图</option>
                                 </select>
                             </div>
                         </div>
-                        <div class="layui-form-item">
-                            <label class="layui-form-label" for="tencent_js_key">腾讯 JS Key</label>
-                            <div class="layui-input-block">
-                                <input type="text" name="tencent_js_key" id="tencent_js_key" value="{{ $values['tencent_js_key'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入腾讯 JS Key">
-                                <div class="config-tips">
-                                    @if ($hasKeys['tencent_js_key'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
-                                    申请入口：lbs.qq.com → 控制台 → 创建应用 → 添加 Key（勾选 Web端 JavaScript GL）。请配置 Referer 域名白名单。
+
+                        {{-- 腾讯表单：仅默认厂商为腾讯时显示 --}}
+                        <div class="provider-panel{{ $currentProvider === 'tencent' ? ' is-active' : '' }}" data-provider="tencent">
+                            <div class="layui-form-item">
+                                <label class="layui-form-label" for="tencent_js_key">腾讯 JS Key</label>
+                                <div class="layui-input-block">
+                                    <input type="text" name="tencent_js_key" id="tencent_js_key" value="{{ $values['tencent_js_key'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入腾讯 JS Key">
+                                    <div class="config-tips">
+                                        @if ($hasKeys['tencent_js_key'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
+                                        申请入口：lbs.qq.com → 控制台 → 创建应用 → 添加 Key（勾选 Web端 JavaScript GL）。请配置 Referer 域名白名单。
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="layui-form-item">
-                            <label class="layui-form-label" for="amap_js_key">高德 JS Key</label>
-                            <div class="layui-input-block">
-                                <input type="text" name="amap_js_key" id="amap_js_key" value="{{ $values['amap_js_key'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入高德 JS Key">
-                                <div class="config-tips">
-                                    @if ($hasKeys['amap_js_key'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
-                                    申请入口：lbs.amap.com → 控制台 → 应用类型选「Web端(JS API)」。
+
+                        {{-- 高德表单：仅默认厂商为高德时显示 --}}
+                        <div class="provider-panel{{ $currentProvider === 'amap' ? ' is-active' : '' }}" data-provider="amap">
+                            <div class="layui-form-item">
+                                <label class="layui-form-label" for="amap_js_key">高德 JS Key</label>
+                                <div class="layui-input-block">
+                                    <input type="text" name="amap_js_key" id="amap_js_key" value="{{ $values['amap_js_key'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入高德 JS Key">
+                                    <div class="config-tips">
+                                        @if ($hasKeys['amap_js_key'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
+                                        申请入口：lbs.amap.com → 控制台 → 应用类型选「Web端(JS API)」。
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="layui-form-item">
+                                <label class="layui-form-label" for="amap_security_code">高德安全密钥</label>
+                                <div class="layui-input-block">
+                                    <input type="text" name="amap_security_code" id="amap_security_code" value="{{ $values['amap_security_code'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入 securityJsCode">
+                                    <div class="config-tips">
+                                        @if ($hasKeys['amap_security_code'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
+                                        商业用途建议改用后端代理转发，避免前端明文暴露安全密钥。
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="layui-form-item">
-                            <label class="layui-form-label" for="amap_security_code">高德安全密钥</label>
-                            <div class="layui-input-block">
-                                <input type="text" name="amap_security_code" id="amap_security_code" value="{{ $values['amap_security_code'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入 securityJsCode">
-                                <div class="config-tips">
-                                    @if ($hasKeys['amap_security_code'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
-                                    商业用途建议改用后端代理转发，避免前端明文暴露安全密钥。
-                                </div>
-                            </div>
-                        </div>
-                        <div class="layui-form-item">
-                            <label class="layui-form-label" for="baidu_js_ak">百度 JS AK</label>
-                            <div class="layui-input-block">
-                                <input type="text" name="baidu_js_ak" id="baidu_js_ak" value="{{ $values['baidu_js_ak'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入百度 JS AK">
-                                <div class="config-tips">
-                                    @if ($hasKeys['baidu_js_ak'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
-                                    申请入口：lbsyun.baidu.com → 控制台 → 应用类型选「浏览器端」并开启 JavaScript GL。
+
+                        {{-- 百度表单：仅默认厂商为百度时显示 --}}
+                        <div class="provider-panel{{ $currentProvider === 'baidu' ? ' is-active' : '' }}" data-provider="baidu">
+                            <div class="layui-form-item">
+                                <label class="layui-form-label" for="baidu_js_ak">百度 JS AK</label>
+                                <div class="layui-input-block">
+                                    <input type="text" name="baidu_js_ak" id="baidu_js_ak" value="{{ $values['baidu_js_ak'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入百度 JS AK">
+                                    <div class="config-tips">
+                                        @if ($hasKeys['baidu_js_ak'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
+                                        申请入口：lbsyun.baidu.com → 控制台 → 应用类型选「浏览器端」并开启 JavaScript GL。
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -182,6 +203,18 @@ layui.use(['form', 'element', 'layer', 'jquery'], function () {
     element.on('tab(settingsTab)', function () {
         form.render(null, 'settingForm');
     });
+
+    // 地图厂商：只显示当前所选默认厂商的密钥表单（隐藏面板仍在表单内，保存时字段一并提交）
+    var providerPanels = document.querySelectorAll('.provider-panel');
+    function switchProvider(provider) {
+        providerPanels.forEach(function (panel) {
+            panel.classList.toggle('is-active', panel.getAttribute('data-provider') === provider);
+        });
+    }
+    form.on('select(provider)', function (data) {
+        switchProvider(data.value);
+    });
+    switchProvider(@json($currentProvider));
 
     /** 解析后端 message；401 已由 statusCode 处理，避免重复弹窗。 */
     function showError(xhr) {
