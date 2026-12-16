@@ -74,40 +74,83 @@
 }
 
 .cmspro-maps-info {
-    min-width: 200px;
-    max-width: 280px;
-    padding: 10px 15px;
-    font-size: 14px;
-    line-height: 1.7;
+    width: 280px;
+    max-width: 100%;
+    padding: 12px 14px;
+    box-sizing: border-box;
+    font-size: 13px;
+    line-height: 1.6;
     color: var(--cmspro-maps-text);
-    word-break: break-all;
+    text-align: left;
+    word-break: break-word;
 }
 
 .cmspro-maps-info-title {
-    margin-bottom: 5px;
-    font-size: 16px;
+    margin-bottom: 8px;
+    font-size: 15px;
     font-weight: 600;
-    color: var(--cmspro-maps-text);
+    line-height: 1.4;
+    color: #222;
 }
 
-.cmspro-maps-info-image {
-    display: block;
+/* 信息窗图片：容器裁剪 + 固定可视高度，超长图不再撑满信息窗 */
+.cmspro-maps-info-media {
     width: 100%;
-    max-height: 120px;
-    margin: 5px 0;
+    max-height: 140px;
+    margin: 0 0 8px;
+    overflow: hidden;
+    border-radius: var(--cmspro-maps-radius);
+    background: var(--cmspro-maps-bg);
+    line-height: 0;
+}
+
+.cmspro-maps-info .cmspro-maps-info-image {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 140px !important;
+    max-height: 140px !important;
+    margin: 0;
     object-fit: cover;
     border-radius: var(--cmspro-maps-radius);
 }
 
-.cmspro-maps-info-row { margin: 5px 0; white-space: pre-line; }
-.cmspro-maps-info-label { color: var(--cmspro-maps-text); }
+.cmspro-maps-info-body {
+    max-height: 170px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.cmspro-maps-info-row {
+    display: flex;
+    align-items: flex-start;
+    margin: 4px 0;
+    white-space: pre-line;
+}
+
+.cmspro-maps-info-label {
+    flex: 0 0 auto;
+    color: #999;
+}
+
+.cmspro-maps-info-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--cmspro-maps-text);
+    word-break: break-all;
+}
 
 .cmspro-maps-info-link {
-    display: inline-block;
+    display: block;
     margin-top: 10px;
-    min-height: 44px;
-    padding: 10px 0;
+    min-height: 36px;
+    padding: 7px 10px;
+    box-sizing: border-box;
+    border-radius: var(--cmspro-maps-radius);
+    background: var(--cmspro-maps-bg);
     color: var(--cmspro-maps-info);
+    font-size: 13px;
+    text-align: center;
     text-decoration: none;
     transition: color var(--cmspro-maps-dur-fast) var(--cmspro-maps-ease-out),
                 opacity var(--cmspro-maps-dur-fast) var(--cmspro-maps-ease-out);
@@ -142,7 +185,7 @@
     border-radius: var(--cmspro-maps-radius);
 }
 .cmspro-maps-detail-title { margin: 0 0 10px; font-size: 18px; font-weight: 600; }
-.cmspro-maps-detail-image { max-width: 320px; max-height: 180px; }
+.cmspro-maps-detail-image { display: block; width: auto; max-width: 320px; height: auto; max-height: 180px; margin: 8px 0 12px; object-fit: cover; border-radius: var(--cmspro-maps-radius); }
 .cmspro-maps-detail-list { margin: 0; }
 .cmspro-maps-detail-row { display: flex; margin: 6px 0; font-size: 14px; line-height: 1.7; }
 .cmspro-maps-detail-row dt { flex: 0 0 72px; }

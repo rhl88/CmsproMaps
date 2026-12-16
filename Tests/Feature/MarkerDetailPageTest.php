@@ -188,14 +188,23 @@ class MarkerDetailPageTest extends CmsproMapsTestCase
             ->assertDontSee('src="//evil.example.com/a.jpg"', false);
     }
 
-    /** 前端组件信息窗图片地址白名单支持相对根路径。 */
+    /** 前端信息窗图片白名单支持相对根路径，且组件内联样式与 CSS 强制限制图片最大高度并优化布局。 */
     public function test_前端信息窗图片支持附件相对路径(): void
     {
         $js = (string) file_get_contents(base_path('app/Apps/CmsproMaps/Assets/js/cmspro-maps.js'));
+        $css = (string) file_get_contents(base_path('app/Apps/CmsproMaps/Assets/css/cmspro-maps.css'));
 
         $this->assertStringContainsString('function safeImageUrl(url)', $js);
         $this->assertStringContainsString('safeImageUrl(info.image)', $js);
         $this->assertStringNotContainsString('var image = safeUrl(info.image);', $js);
+        // 图片容器与内联最大高度兜底，防止厂商 SDK 样式把长图撑满信息窗
+        $this->assertStringContainsString('cmspro-maps-info-media', $js);
+        $this->assertStringContainsString('max-height:140px;object-fit:cover', $js);
+        $this->assertStringContainsString('.cmspro-maps-info .cmspro-maps-info-image', $css);
+        $this->assertStringContainsString('max-height: 140px !important;', $css);
+        $this->assertStringContainsString('.cmspro-maps-info-body', $css);
+        $this->assertStringContainsString('.cmspro-maps-info-row {', $css);
+        $this->assertStringContainsString('display: flex;', $css);
     }
 
     /** 前端组件三家 SDK 均需支持自动打开信息窗。 */

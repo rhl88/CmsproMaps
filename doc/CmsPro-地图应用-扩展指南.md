@@ -1,8 +1,8 @@
 # CmsPro 地图应用扩展指南
 
-> 版本：1.0.17 | 更新日期：2026-12-16
-> 应用版本：1.0.17 | 应用 ID：`cmspro.maps`
-> 适用应用：CmsproMaps v1.0.17+
+> 版本：1.0.18 | 更新日期：2026-12-16
+> 应用版本：1.0.18 | 应用 ID：`cmspro.maps`
+> 适用应用：CmsproMaps v1.0.18+
 
 ---
 
@@ -252,7 +252,7 @@ app(HookManager::class)->registerAction(
 | `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标；返回的 `Promise` 解析值为地图上下文，1.0.10 起上下文附带 `locate(lng, lat)`，可按 GCJ-02 坐标平移地图并放置定位标记（不触发选点回调）；1.0.11 起再附带 `search(keyword)`，直接调用当前厂商前端 JS SDK 的地点检索 |
 | `CmsproMaps.toInternal(lng, lat, provider)` | 把厂商坐标转换为 GCJ-02 |
 | `CmsproMaps.toast(message, type)` | 页面级轻提示，`type` 可取 `info` / `success` / `danger` / `warning`，复用页面内的 `aria-live` 容器 |
-| `CmsproMaps.version` | 组件版本号，当前 `1.0.14` |
+| `CmsproMaps.version` | 组件版本号，当前 `1.0.15` |
 
 自动初始化：给容器加 `data-cmspro-maps` 属性，并通过 `window.CMSPRO_MAPS_CONFIG` 或 `data-config`（JSON 字符串）传入配置即可，组件在 `DOMContentLoaded` 时自动调用 `init()`。
 
@@ -362,3 +362,4 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 | 1.0.15 | 2026-12-16 | 开发团队 | 组件新增 BD09MC（百度墨卡托米制坐标）→ BD-09 还原逻辑，`search()` 百度分支与百度地图点击回调越界坐标自动还原，修复保存报「经度超出有效范围」；组件版本号同步 1.0.12。四类扩展接口的既有方法签名与行为保持不变 |
 | 1.0.16 | 2026-12-16 | 开发团队 | 腾讯 Suggestion 检索兼容 WebServiceAPI 签名校验（servicesk 参数，配置项 	encent_js_sk / 渲染配置 serviceSk），腾讯与高德检索失败按状态码映射为可操作中文提示；组件版本号同步 1.0.13。四类扩展接口的既有方法签名与行为保持不变 |
 | 1.0.17 | 2026-12-16 | 开发团队 | 信息窗图片地址白名单新增本站根路径（/uploads/...）支持，修复附件图片在前台不显示；组件版本号同步 1.0.14。四类扩展接口的既有方法签名与行为保持不变 |
+| 1.0.18 | 2026-12-16 | 开发团队 | 信息窗图片最大高度限制与布局优化（140px 图片区 + 两列字段 + 正文滚动区）；组件版本号同步 1.0.15。四类扩展接口的既有方法签名与行为保持不变 |

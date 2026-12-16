@@ -13,7 +13,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.14';
+    var VERSION = '1.0.15';
     var SDK_CACHE = {};
     var DEFAULT_MARKER_COLOR = '#1e9fff';
     var BAIDU_CALLBACK = '__cmsproMapsBaiduReady';
@@ -70,14 +70,19 @@
         return '';
     }
 
-    /** 构造信息窗 HTML（标题、地址、联系人、电话、图片、简介、跳转链接）。 */
+    /** 构造信息窗 HTML（标题、图片、地址、联系人、电话、简介、跳转链接）。 */
     function infoHtml(info) {
         var html = ['<div class="cmspro-maps-info">',
             '<div class="cmspro-maps-info-title">' + esc(info.title) + '</div>'];
         var image = safeImageUrl(info.image);
         if (image) {
-            html.push('<img class="cmspro-maps-info-image" src="' + esc(image) + '" alt="">');
+            // 内联样式兜底：防止厂商地图 SDK 的默认样式覆盖图片高度导致长图撑满信息窗
+            html.push('<div class="cmspro-maps-info-media">' +
+                '<img class="cmspro-maps-info-image" src="' + esc(image) + '" alt="' + esc(info.title || '') +
+                '" style="display:block;width:100%;max-width:100%;height:140px;max-height:140px;object-fit:cover;border-radius:4px;">' +
+                '</div>');
         }
+        var rowsHtml = [];
         [
             ['地址', info.address],
             ['联系人', info.contact],
@@ -88,11 +93,14 @@
             var label = row[0];
             var value = String(row[1] || '');
             if (value !== '') {
-                html.push('<div class="cmspro-maps-info-row">' +
+                rowsHtml.push('<div class="cmspro-maps-info-row">' +
                     (label ? '<span class="cmspro-maps-info-label">' + esc(label) + '：</span>' : '') +
-                    esc(value) + '</div>');
+                    '<span class="cmspro-maps-info-value">' + esc(value) + '</span></div>');
             }
         });
+        if (rowsHtml.length) {
+            html.push('<div class="cmspro-maps-info-body">' + rowsHtml.join('') + '</div>');
+        }
         var link = safeUrl(info.link_url);
         if (link) {
             html.push('<a class="cmspro-maps-info-link" href="' + esc(link) +
