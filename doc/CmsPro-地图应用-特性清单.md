@@ -1,7 +1,7 @@
 # 地图应用 · 特性清单
 
-> 版本：1.0.11 | 更新日期：2026-12-16
-> 应用版本：1.0.11 | 应用 ID：`cmspro.maps`
+> 版本：1.0.12 | 更新日期：2026-12-16
+> 应用版本：1.0.12 | 应用 ID：`cmspro.maps`
 
 > 本文档整理本应用覆盖的 CmsPro v5 框架特性，并标注对应实现位置，作为后续开发与二次开发的参考。
 
@@ -170,3 +170,4 @@
 | 1.0.9 | 2026-12-16 | 设置页「地图厂商」Tab 只显示当前默认厂商的密钥表单：三个厂商表单包在 `.provider-panel[data-provider]` 面板内，首屏由后端给所选厂商加 `.is-active`（未配置或非法值回退腾讯），前端监听 `form.on('select(provider)')` 切换显示；隐藏面板仍在 DOM 与表单内，保存时字段一并提交、其他厂商已填密钥不丢；新增 `SettingProviderPanelTest` 5 个回归用例，应用级测试 143 个（498 assertions）；无数据库变更 |
 | 1.0.10 | 2026-12-16 | 标注表单：分类 / 经度 / 纬度合并到同一行（`.cmspro-maps-inline-row` 弹性三格，窄屏自动换行）；地图选点上方新增关键词搜索框（`#mapKeyword` + `#btnMapSearch`，回车或点击触发），调用 `mapConfig.geocodeUrl`（服务端地理编码代理）取 GCJ-02 坐标，回填经纬度并调用 `pick()` 上下文的 `locate(lng, lat)` 平移地图与放置定位标记（腾讯 / 高德 / 百度分别适配，百度做 GCJ-02 → BD-09 转换）；组件版本号同步 1.0.10；新增 `MarkerFormSearchTest` 5 个回归用例，应用级测试 148 个（534 assertions）；无数据库变更 |
 | 1.0.11 | 2026-12-16 | 标注表单改用 Tab 分组（`lay-filter="markerTab"`）：「地图信息」Tab 内经度 / 纬度同一行（`.cmspro-maps-inline-row` 弹性两格）→ 地点搜索（输入框 + 搜索按钮 + 搜索结果列表 `#mapSearchResults`）→ 地图选点（`#marker-picker`）；标注名称、分类、地址、联系人等其余字段全部归入「标注信息」Tab；地点搜索改为直接调用所选厂商前端 JS SDK 的地点检索：腾讯 `TMap.service.Suggestion`（`MapProvider::sdkUrl()` 腾讯地址新增 `libraries=service`）、高德按需 `AMap.PlaceSearch`、百度 `BMapGL.LocalSearch`（结果 BD-09 转内部 GCJ-02）；`pick()` 上下文新增 `search(keyword)`；点击结果回填经纬度并调用 `locate(lng, lat)` 定位，不再依赖服务端 Web API 代理与服务端密钥；组件版本号同步 1.0.11；`MarkerFormSearchTest` 更新为 6 个回归用例，应用级测试 149 个（594 assertions）；无数据库变更 |
+| 1.0.12 | 2026-12-16 | 标注表单「信息窗图片」新增上传功能：地址输入框右侧「上传图片」按钮（`#btnUploadImage`）触发隐藏文件输入（`#imageFileInput`，`accept="image/*"`，不设 name 不随表单提交），调用系统附件上传接口 `/api/admin/attachments/upload`（`files[]`），成功后回填 `#image` 并刷新缩略图预览（`#imagePreviewBox` / `#imagePreview`），支持「移除」（`#btnRemoveImage`）与失败原因提示；手动输入 http(s) 地址实时预览，非 http(s) 协议不渲染；编辑页回填后同步预览；新增 `MarkerFormImageUploadTest` 4 个回归用例，应用级测试 153 个（628 assertions）；无数据库变更 |

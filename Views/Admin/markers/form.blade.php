@@ -69,6 +69,18 @@
         .cmspro-maps-search-results li:focus { background: var(--cmspro-maps-bg); outline: none; }
         .cmspro-maps-result-name { display: block; font-size: 13px; color: #333; }
         .cmspro-maps-result-address { display: block; font-size: 12px; color: var(--cmspro-maps-text); }
+
+        /* 信息窗图片：地址输入 + 上传按钮 + 缩略图预览 */
+        .cmspro-maps-upload-row { display: flex; gap: 8px; }
+        .cmspro-maps-upload-row .layui-input { flex: 1; min-width: 0; }
+        .cmspro-maps-upload-row .layui-btn { flex: none; }
+        .cmspro-maps-upload-preview { margin-top: 10px; display: flex; align-items: center; gap: 10px; }
+        .cmspro-maps-upload-preview[hidden] { display: none; }
+        .cmspro-maps-upload-preview img {
+            display: block; max-width: 220px; max-height: 120px;
+            border: 1px solid var(--cmspro-maps-border); border-radius: var(--cmspro-maps-radius);
+            background: var(--cmspro-maps-bg); object-fit: cover;
+        }
     </style>
     @include('admin.partials.permission-script')
 </head>
@@ -148,7 +160,17 @@
                     </div>
                     <div class="layui-form-item">
                         <label class="layui-form-label" for="image">信息窗图片</label>
-                        <div class="layui-input-block"><input type="text" name="image" id="image" autocomplete="off" class="layui-input" maxlength="255" placeholder="请输入 http(s) 图片地址"></div>
+                        <div class="layui-input-block">
+                            <div class="cmspro-maps-upload-row">
+                                <input type="text" name="image" id="image" autocomplete="off" class="layui-input" maxlength="255" placeholder="请输入 http(s) 图片地址，或点击右侧上传">
+                                <button type="button" class="layui-btn layui-btn-normal" id="btnUploadImage"><i class="fa fa-upload" aria-hidden="true"></i> 上传图片</button>
+                                <input type="file" id="imageFileInput" accept="image/*" hidden>
+                            </div>
+                            <div class="cmspro-maps-upload-preview" id="imagePreviewBox" hidden>
+                                <img id="imagePreview" src="" alt="信息窗图片预览">
+                                <button type="button" class="layui-btn layui-btn-primary layui-btn-xs" id="btnRemoveImage"><i class="fa fa-trash" aria-hidden="true"></i> 移除</button>
+                            </div>
+                        </div>
                     </div>
                     <div class="layui-form-item">
                         <label class="layui-form-label" for="summary">信息窗简介</label>
@@ -254,13 +276,67 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
         $('#colorValue').text(value);
     }
 
-    /** 关闭 iframe 前刷新父页表格，parent.layui.table 可能不存在需兜底。 */
+    /** 隐藏 iframe 前刷新父页表格，parent.layui.table 可能不存在需兜底。 */
     function closeFrame() {
         if (parent.layui && parent.layui.table) {
             parent.layui.table.reload('marker-table');
         }
         var index = parent.layer.getFrameIndex(window.name);
         parent.layer.close(index);
+    }
+
+    /** 同步信息窗图片预览：仅 http(s) 地址才渲染缩略图，空值或非法协议隐藏预览。 */
+    function syncImagePreview() {
+        var url = trimText($('#image').val());
+        var box = document.getElementById('imagePreviewBox');
+        var img = document.getElementById('imagePreview');
+        if (/^https?:\/\//i.test(url)) {
+            img.src = url;
+            box.hidden = false;
+        } else {
+            img.removeAttribute('src');
+            box.hidden = true;
+        }
+    }
+
+    /** 上传信息窗图片：走系统附件上传接口，成功后回填地址并刷新预览。 */
+    function uploadImage(fileInput) {
+        var files = fileInput.files;
+        if (!files || files.length === 0) { return; }
+        var file = files[0];
+        if (!/^image\//i.test(file.type || '')) {
+            layer.msg('请选择图片文件', { icon: 2 });
+            fileInput.value = '';
+            return;
+        }
+        var formData = new FormData();
+        formData.append('files[]', file);
+        var loadIndex = layer.load(2);
+        $.ajax({
+            url: '/api/admin/attachments/upload',
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function (res) {
+                var success = (res && res.data && res.data.success) || [];
+                if (res && res.code === 0 && success.length > 0 && success[0].url) {
+                    $('#image').val(success[0].url);
+                    syncImagePreview();
+                    layer.msg('上传成功', { icon: 1, time: 1000 });
+                    return;
+                }
+                var failed = (res && res.data && res.data.failed) || [];
+                layer.msg((failed[0] && failed[0].message) || (res && res.message) || '上传失败', { icon: 2, time: 2000 });
+            },
+            error: function (xhr) {
+                showError(xhr);
+            },
+            complete: function () {
+                layer.close(loadIndex);
+                fileInput.value = ''; // 清空选择，允许重复上传同一文件
+            }
+        });
     }
 
     $.ajaxSetup({
@@ -273,6 +349,22 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
     form.on('select(colorSelect)', syncColorPreview);
     form.render('select');
     syncColorPreview();
+    syncImagePreview();
+
+    $('#image').on('input change', syncImagePreview);
+    $('#imagePreview').on('error', function () {
+        $('#imagePreviewBox').prop('hidden', true);
+    });
+    $('#btnUploadImage').on('click', function () {
+        $('#imageFileInput').trigger('click');
+    });
+    $('#imageFileInput').on('change', function () {
+        uploadImage(this);
+    });
+    $('#btnRemoveImage').on('click', function () {
+        $('#image').val('');
+        syncImagePreview();
+    });
 
     // 切到「标注信息」Tab 时重新渲染下拉，避免隐藏状态下渲染的控件宽度异常
     element.on('tab(markerTab)', function () {
@@ -286,6 +378,7 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
                 form.val('markerForm', res.data);
                 form.render('select');
                 syncColorPreview();
+                syncImagePreview();
             }
         }).fail(function (xhr) { showError(xhr); });
     }
