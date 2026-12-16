@@ -1,9 +1,19 @@
+@php
+    // 后台与用户端「我的点位」共用本表单：用户端通过下列变量切换接口地址与权限相关能力
+    $formPermissions = $formPermissions ?? true;
+    $formCanUploadImage = $formCanUploadImage ?? true;
+    $formApiBase = $formApiBase ?? '/admin/cmspro/maps/api/markers';
+    $formLoginUrl = $formLoginUrl ?? '/admin/login';
+    $formTableId = $formTableId ?? 'marker-table';
+    $formCancelUrl = $formCancelUrl ?? '/admin/cmspro/maps/markers';
+    $formTitle = $formTitle ?? '标注表单';
+@endphp
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>标注表单</title>
+    <title>{{ $formTitle }}</title>
     <link rel="stylesheet" href="{{ asset('CmsProUi/component/pear/css/pear.css') }}">
     <link rel="stylesheet" href="{{ asset('CmsProUi/font-awesome/4.7.0/css/font-awesome.min.css') }}">
     <link rel="stylesheet" href="{{ asset('Admin/css/admin.css') }}">
@@ -83,7 +93,9 @@
             background: var(--cmspro-maps-bg); object-fit: cover;
         }
     </style>
-    @include('admin.partials.permission-script')
+    @if ($formPermissions)
+        @include('admin.partials.permission-script')
+    @endif
 </head>
 <body>
 <form class="layui-form cmspro-maps-form" lay-filter="markerForm">
@@ -163,10 +175,12 @@
                         <label class="layui-form-label" for="image">信息窗图片</label>
                         <div class="layui-input-block">
                             <div class="cmspro-maps-upload-row">
-                                <input type="text" name="image" id="image" autocomplete="off" class="layui-input" maxlength="255" placeholder="请输入 http(s) 图片地址，或点击右侧上传">
-                                <button type="button" class="layui-btn layui-btn-normal" id="btnUploadImage"><i class="fa fa-upload" aria-hidden="true"></i> 上传图片</button>
-                                <button type="button" class="layui-btn layui-btn-primary" id="btnPickImage"><i class="fa fa-picture-o" aria-hidden="true"></i> 选择图片</button>
-                                <input type="file" id="imageFileInput" accept="image/*" hidden>
+                                <input type="text" name="image" id="image" autocomplete="off" class="layui-input" maxlength="255" placeholder="请输入 http(s) 或本站 /uploads/ 开头的图片地址">
+                                @if ($formCanUploadImage)
+                                    <button type="button" class="layui-btn layui-btn-normal" id="btnUploadImage"><i class="fa fa-upload" aria-hidden="true"></i> 上传图片</button>
+                                    <button type="button" class="layui-btn layui-btn-primary" id="btnPickImage"><i class="fa fa-picture-o" aria-hidden="true"></i> 选择图片</button>
+                                    <input type="file" id="imageFileInput" accept="image/*" hidden>
+                                @endif
                             </div>
                             <div class="cmspro-maps-upload-preview" id="imagePreviewBox" hidden>
                                 <img id="imagePreview" src="" alt="信息窗图片预览">
@@ -254,6 +268,10 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
     var submitting = false;
     var searching = false;
     var searchResults = [];
+    var API_BASE = @json($formApiBase, JSON_UNESCAPED_SLASHES);
+    var LOGIN_URL = @json($formLoginUrl, JSON_UNESCAPED_SLASHES);
+    var TABLE_ID = @json($formTableId, JSON_UNESCAPED_SLASHES);
+    var CANCEL_URL = @json($formCancelUrl, JSON_UNESCAPED_SLASHES);
 
     /** 去除首尾空白。 */
     function trimText(value) {
@@ -278,13 +296,20 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
         $('#colorValue').text(value);
     }
 
-    /** 隐藏 iframe 前刷新父页表格，parent.layui.table 可能不存在需兜底。 */
+    /** 隐藏 iframe 前刷新父页表格；非 iframe 打开时回到列表页。 */
     function closeFrame() {
-        if (parent.layui && parent.layui.table) {
-            parent.layui.table.reload('marker-table');
+        var inFrame = window.parent && window.parent !== window;
+        if (inFrame && parent.layui && parent.layui.table) {
+            parent.layui.table.reload(TABLE_ID);
         }
-        var index = parent.layer.getFrameIndex(window.name);
-        parent.layer.close(index);
+        if (inFrame && parent.layer && typeof parent.layer.getFrameIndex === 'function') {
+            var index = parent.layer.getFrameIndex(window.name);
+            if (index !== undefined && index !== null) {
+                parent.layer.close(index);
+                return;
+            }
+        }
+        window.location.href = CANCEL_URL;
     }
 
     /** 同步信息窗图片预览：支持 http(s) 地址与附件管理返回的本站根路径（/uploads/...），空值或非法协议隐藏预览。 */
@@ -348,7 +373,7 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
         formData.append('files[]', file);
         var loadIndex = layer.load(2);
         $.ajax({
-            url: '/api/admin/attachments/upload',
+            url: @if ($formCanUploadImage) '/api/admin/attachments/upload' @else '' @endif,
             type: 'POST',
             data: formData,
             processData: false,
@@ -377,7 +402,7 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
     $.ajaxSetup({
         headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
         statusCode: {
-            401: function () { top.location.href = '/admin/login'; }
+            401: function () { top.location.href = LOGIN_URL; }
         }
     });
 
@@ -409,7 +434,7 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
     });
 
     if (id && id !== '0') {
-        $.get('/admin/cmspro/maps/api/markers/' + id, function (res) {
+        $.get(API_BASE + '/' + id, function (res) {
             if (res.code === 0) {
                 form.val('markerForm', res.data);
                 form.render('select');
@@ -564,7 +589,7 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
         var isEdit = id && id !== '0';
 
         $.ajax({
-            url: isEdit ? '/admin/cmspro/maps/api/markers/' + id : '/admin/cmspro/maps/api/markers',
+            url: isEdit ? API_BASE + '/' + id : API_BASE,
             type: isEdit ? 'PUT' : 'POST',
             data: data.field,
             success: function (res) {
@@ -586,8 +611,15 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
     });
 
     $('#btnCancel').on('click', function () {
-        var index = parent.layer.getFrameIndex(window.name);
-        parent.layer.close(index);
+        var inFrame = window.parent && window.parent !== window;
+        if (inFrame && parent.layer && typeof parent.layer.getFrameIndex === 'function') {
+            var index = parent.layer.getFrameIndex(window.name);
+            if (index !== undefined && index !== null) {
+                parent.layer.close(index);
+                return;
+            }
+        }
+        window.location.href = CANCEL_URL;
     });
 });
 </script>

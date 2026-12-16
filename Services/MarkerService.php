@@ -24,6 +24,25 @@ class MarkerService
         'summary', 'link_url', 'icon', 'color', 'extra', 'source_app', 'source_key',
     ];
 
+    /** 标注图标预设：值与前端 ICON_SHAPES 保持一致。 */
+    public const ICON_OPTIONS = [
+        'default' => '水滴（默认）',
+        'circle'  => '圆形',
+        'square'  => '方形',
+        'diamond' => '菱形',
+        'star'    => '星形',
+    ];
+
+    /** 标注颜色预设：仅使用应用语义色板与历史默认色。 */
+    public const COLOR_OPTIONS = [
+        '#1e9fff' => '蓝色',
+        '#16b777' => '绿色',
+        '#ff5722' => '橙红',
+        '#ffb800' => '金黄',
+        '#5f5f5f' => '灰色',
+        '#2d7ff9' => '经典蓝',
+    ];
+
     public function __construct(
         private HookManager $hooks,
         private CategoryService $categories
@@ -72,6 +91,38 @@ class MarkerService
     public function delete(MapMarker $marker): void
     {
         $marker->delete();
+    }
+
+    /**
+     * 表单图标 / 颜色下拉选项（后台与用户端共用）。
+     *
+     * 历史版本允许自由文本，改造后若当前值不在预设中则追加「自定义」选项，
+     * 避免编辑旧标注时下拉无匹配项、保存被静默改写。
+     */
+    public function formOptions(?MapMarker $marker = null): array
+    {
+        $icon = (string) ($marker?->icon ?? '');
+        $color = (string) ($marker?->color ?? '');
+
+        return [
+            'iconOptions'   => $this->buildSelectOptions(self::ICON_OPTIONS, $icon ?: 'default', '自定义图标'),
+            'colorOptions'  => $this->buildSelectOptions(self::COLOR_OPTIONS, $color ?: '#1e9fff', '自定义颜色'),
+            'selectedIcon'  => $icon ?: 'default',
+            'selectedColor' => $color ?: '#1e9fff',
+        ];
+    }
+
+    private function buildSelectOptions(array $preset, string $current, string $customLabel): array
+    {
+        $options = [];
+        foreach ($preset as $value => $label) {
+            $options[] = ['value' => $value, 'label' => $label];
+        }
+        if (! array_key_exists($current, $preset)) {
+            $options[] = ['value' => $current, 'label' => $customLabel . '（' . $current . '）'];
+        }
+
+        return $options;
     }
 
     /**

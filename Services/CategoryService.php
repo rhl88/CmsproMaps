@@ -30,6 +30,33 @@ class CategoryService
             ->all();
     }
 
+    /**
+     * 表单分类下拉选项：启用分类 + 当前标注所属分类。
+     *
+     * 分类被停用后仍在编辑页保留，避免打开旧标注时下拉无匹配项、保存时误清空分类。
+     */
+    public function optionsWithCurrent(int $currentId = 0, string $currentName = ''): array
+    {
+        $options = $this->options();
+        if ($currentId <= 0) {
+            return $options;
+        }
+
+        foreach ($options as $option) {
+            if ((int) $option['id'] === $currentId) {
+                return $options;
+            }
+        }
+
+        $name = trim($currentName);
+        $options[] = [
+            'id'   => $currentId,
+            'name' => ($name === '' ? '分类#' . $currentId : $name) . '（已停用）',
+        ];
+
+        return $options;
+    }
+
     /** 后台管理列表，附带引用标注数。 */
     public function paginate(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {

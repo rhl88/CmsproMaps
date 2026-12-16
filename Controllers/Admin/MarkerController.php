@@ -13,25 +13,6 @@ use Illuminate\Http\Request;
 /** 后台 · 位置标注管理（页面 + JSON 接口）。 */
 class MarkerController extends Controller
 {
-    /** 标注图标预设：值与前端 ICON_SHAPES 保持一致。 */
-    private const ICON_OPTIONS = [
-        'default' => '水滴（默认）',
-        'circle'  => '圆形',
-        'square'  => '方形',
-        'diamond' => '菱形',
-        'star'    => '星形',
-    ];
-
-    /** 标注颜色预设：仅使用应用语义色板与历史默认色。 */
-    private const COLOR_OPTIONS = [
-        '#1e9fff' => '蓝色',
-        '#16b777' => '绿色',
-        '#ff5722' => '橙红',
-        '#ffb800' => '金黄',
-        '#5f5f5f' => '灰色',
-        '#2d7ff9' => '经典蓝',
-    ];
-
     public function __construct(
         private MarkerService $markers,
         private MapService $map,
@@ -202,63 +183,22 @@ class MarkerController extends Controller
     }
 
     /**
-     * 表单图标 / 颜色下拉选项。
-     *
-     * 历史版本允许自由文本，改造后若当前值不在预设中则追加「自定义」选项，
-     * 避免编辑旧标注时下拉无匹配项、保存被静默改写。
+     * 表单图标 / 颜色下拉选项（与用户端共用 MarkerService::formOptions）。
      */
     private function markerSelectOptions(?MapMarker $marker = null): array
     {
-        $icon = (string) ($marker?->icon ?? '');
-        $color = (string) ($marker?->color ?? '');
-
-        return [
-            'iconOptions'   => $this->buildSelectOptions(self::ICON_OPTIONS, $icon ?: 'default', '自定义图标'),
-            'colorOptions'  => $this->buildSelectOptions(self::COLOR_OPTIONS, $color ?: '#1e9fff', '自定义颜色'),
-            'selectedIcon'  => $icon ?: 'default',
-            'selectedColor' => $color ?: '#1e9fff',
-        ];
-    }
-
-    private function buildSelectOptions(array $preset, string $current, string $customLabel): array
-    {
-        $options = [];
-        foreach ($preset as $value => $label) {
-            $options[] = ['value' => $value, 'label' => $label];
-        }
-        if (! array_key_exists($current, $preset)) {
-            $options[] = ['value' => $current, 'label' => $customLabel . '（' . $current . '）'];
-        }
-
-        return $options;
+        return $this->markers->formOptions($marker);
     }
 
     /**
      * 表单分类下拉选项：启用分类 + 当前标注所属分类。
-     *
-     * 分类被停用后仍在编辑页保留，避免打开旧标注时下拉无匹配项、保存时误清空分类。
      */
     private function categoryOptions(?MapMarker $marker = null): array
     {
-        $options = $this->categories->options();
-        $categoryId = $marker ? (int) ($marker->category_id ?? 0) : 0;
-        if ($categoryId <= 0) {
-            return $options;
-        }
-
-        foreach ($options as $option) {
-            if ((int) $option['id'] === $categoryId) {
-                return $options;
-            }
-        }
-
-        $name = trim((string) ($marker->category ?? ''));
-        $options[] = [
-            'id'   => $categoryId,
-            'name' => ($name === '' ? '分类#' . $categoryId : $name) . '（已停用）',
-        ];
-
-        return $options;
+        return $this->categories->optionsWithCurrent(
+            $marker ? (int) ($marker->category_id ?? 0) : 0,
+            $marker ? (string) ($marker->category ?? '') : ''
+        );
     }
 
     /** 无权限时返回 403（API 返回统一 JSON 错误码），有权限返回 null。 */
