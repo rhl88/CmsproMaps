@@ -3,8 +3,8 @@
 | 项目 | 内容 |
 |------|------|
 | 应用 ID | `cmspro.maps` |
-| 文档版本 | 1.0.14 |
-| 应用版本 | 1.0.14 |
+| 文档版本 | 1.0.15 |
+| 应用版本 | 1.0.15 |
 | 依赖 | PHP >= 8.3、CmsPro >= 5.0.0 |
 | 官方地址 | https://www.cmspro.cn/apps/cmspro.maps |
 
@@ -106,3 +106,4 @@ php artisan test
 | 1.0.12 | 2026-12-16 | 标注表单「信息窗图片」新增上传功能：地址输入框右侧「上传图片」按钮调用系统附件上传接口（`/api/admin/attachments/upload`）并回填地址，下方缩略图预览与「移除」按钮，手动输入 http(s) 地址同样实时预览；新增 `MarkerFormImageUploadTest` 4 个回归用例，应用级测试 153 个（628 assertions）；无数据库变更 |
 | 1.0.13 | 2026-12-16 | 修复设置页「地图厂商」Tab 的「默认厂商」下拉被容器裁剪遮挡：`.settings-tab` 由 `overflow: hidden` 改为 `overflow: visible`（顶部圆角改由标题栏补齐），下拉所在表单项加 `.provider-select-item`（`z-index: 30`）并把下拉列表层级抬到 `9999`；标注表单 Tab 容器 `.cmspro-maps-tab` 同步改为 `overflow: visible`，避免同类下拉被裁剪；新增 2 个回归用例，应用级测试 155 个（638 assertions）；无数据库变更 |
 | 1.0.14 | 2026-12-16 | 标注表单「信息窗图片」在「上传图片」右侧新增「选择图片」按钮（`#btnPickImage`）：复用框架附件管理选择器（`/admin/attachment?picker=1`），选中附件后经 `sessionStorage.selectedAttachmentUrl` 回传地址并刷新预览；新增 3 个回归用例，应用级测试 158 个（661 assertions）；无数据库变更 |
+| 1.0.15 | 2026-12-16 | 修复保存标注报「经度超出有效范围」：百度 GL 部分版本 LocalSearch 返回 BD09MC 墨卡托米制坐标（如 `12618828.238460, 2645262.284207`），组件新增 `bd09McToBd09()` 按百度官方 MC2LL 系数表还原为 BD-09 经纬度后再转内部 GCJ-02；地图点击坐标越界时同样兜底还原；表单提交前增加经纬度范围校验并切回「地图信息」Tab 提示；组件版本号升至 1.0.12；新增 1 个回归用例，应用级测试 159 个（671 assertions）；无数据库变更 |

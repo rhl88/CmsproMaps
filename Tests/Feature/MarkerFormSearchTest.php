@@ -145,7 +145,7 @@ class MarkerFormSearchTest extends CmsproMapsTestCase
     {
         $js = (string) file_get_contents(base_path('app/Apps/CmsproMaps/Assets/js/cmspro-maps.js'));
 
-        $this->assertStringContainsString("var VERSION = '1.0.11';", $js);
+        $this->assertStringContainsString("var VERSION = '1.0.12';", $js);
         $this->assertStringContainsString('function fromInternal(', $js);
         $this->assertStringContainsString('ctx.locate = function (lng, lat)', $js);
         $this->assertStringContainsString('ctx.map.setCenter(new api.LatLng(p.lat, p.lng))', $js, '腾讯定位平移');
@@ -163,7 +163,27 @@ class MarkerFormSearchTest extends CmsproMapsTestCase
         $this->assertStringContainsString("new api.LocalSearch('全国', options)", $js, '百度本地检索优先全国范围');
         $this->assertStringContainsString('searcher.search(keyword)', $js);
         $this->assertStringContainsString('toInternal(item.lng, item.lat, provider)', $js, '百度 BD-09 结果转内部 GCJ-02');
+
+        // 百度 GL 部分版本 LocalSearch 返回 BD09MC 米制坐标，必须先还原为 BD-09 经纬度
+        $this->assertStringContainsString('var BD09MC_TO_BD09 = [', $js);
+        $this->assertStringContainsString('function bd09McToBd09(lng, lat)', $js);
+        $this->assertStringContainsString('function isDegreeLatLng(lng, lat)', $js);
+        $this->assertStringContainsString('if (!isDegreeLatLng(rawLng, rawLat))', $js, '检索结果坐标越界时按 BD09MC 还原');
+        $this->assertStringContainsString('if (!isDegreeLatLng(clickLng, clickLat))', $js, '地图点击坐标越界时兜底还原');
         $this->assertStringContainsString('CmsproMaps', $js);
+    }
+
+    /** 提交前兜底校验经纬度范围，避免墨卡托米制坐标等非法值提交到后端才报错。 */
+    public function test_提交前校验经纬度范围(): void
+    {
+        $this->actingAdmin();
+
+        $this->get('/admin/cmspro/maps/markers/create')
+            ->assertOk()
+            ->assertSee('var checkLng = Number(trimText($(\'#lng\').val()));', false)
+            ->assertSee('var checkLat = Number(trimText($(\'#lat\').val()));', false)
+            ->assertSee('Math.abs(checkLng) > 180 || Math.abs(checkLat) > 90', false)
+            ->assertSee('经纬度超出有效范围，请在地图上重新选点或搜索定位', false);
     }
 
     /** 腾讯 SDK 地址加载 service 服务库，保障 TMap.service 检索可用。 */

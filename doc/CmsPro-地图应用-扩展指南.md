@@ -1,8 +1,8 @@
 # CmsPro 地图应用扩展指南
 
-> 版本：1.0.14 | 更新日期：2026-12-16
-> 应用版本：1.0.14 | 应用 ID：`cmspro.maps`
-> 适用应用：CmsproMaps v1.0.11+
+> 版本：1.0.15 | 更新日期：2026-12-16
+> 应用版本：1.0.15 | 应用 ID：`cmspro.maps`
+> 适用应用：CmsproMaps v1.0.15+
 
 ---
 
@@ -252,7 +252,7 @@ app(HookManager::class)->registerAction(
 | `CmsproMaps.pick(container, config, callback)` | 地图选点，回调 `(lng, lat)` 为内部 GCJ-02 坐标；返回的 `Promise` 解析值为地图上下文，1.0.10 起上下文附带 `locate(lng, lat)`，可按 GCJ-02 坐标平移地图并放置定位标记（不触发选点回调）；1.0.11 起再附带 `search(keyword)`，直接调用当前厂商前端 JS SDK 的地点检索 |
 | `CmsproMaps.toInternal(lng, lat, provider)` | 把厂商坐标转换为 GCJ-02 |
 | `CmsproMaps.toast(message, type)` | 页面级轻提示，`type` 可取 `info` / `success` / `danger` / `warning`，复用页面内的 `aria-live` 容器 |
-| `CmsproMaps.version` | 组件版本号，当前 `1.0.11` |
+| `CmsproMaps.version` | 组件版本号，当前 `1.0.12` |
 
 自动初始化：给容器加 `data-cmspro-maps` 属性，并通过 `window.CMSPRO_MAPS_CONFIG` 或 `data-config`（JSON 字符串）传入配置即可，组件在 `DOMContentLoaded` 时自动调用 `init()`。
 
@@ -266,7 +266,9 @@ app(HookManager::class)->registerAction(
 
 1.0.10 起，`CmsproMaps.pick()` 解析出的地图上下文新增 `locate(lng, lat)`：入参为内部 GCJ-02 坐标，组件按当前厂商转换为地图坐标（百度自动 GCJ-02 → BD-09，与后端 `CoordinateConverter::forProvider()` 一致）后平移地图并放置橙红色定位标记，重复调用会替换上一个定位标记；不触发选点回调。
 
-1.0.11 起，`CmsproMaps.pick()` 解析出的地图上下文再新增 `search(keyword)`：返回 `Promise<Array<{name, address, lng, lat}>>`，坐标统一为内部 GCJ-02（百度 BD-09 结果已转换）。该方法直接调用所选厂商前端 JS SDK 的地点检索，不经过服务端代理：腾讯走 `TMap.service.Suggestion`（`MapProvider::sdkUrl()` 生成的腾讯 SDK 地址已追加 `libraries=service`），高德按需加载 `AMap.PlaceSearch` 插件，百度使用内置 `BMapGL.LocalSearch`（优先以「全国」为检索区域，不被当前 SDK 版本接受时回退为地图实例所在城市）。检索能力需在对应厂商控制台为该 Key 开通地点检索 / Web 服务权限，否则 `Promise` 会以带厂商错误信息的 `Error` 拒绝。后台标注表单的「地点搜索」即用 `ctx.search()` 展示候选列表、再用 `ctx.locate()` 定位。组件版本号同步 1.0.11，既有方法签名与行为保持不变。
+1.0.11 起，`CmsproMaps.pick()` 解析出的地图上下文再新增 `search(keyword)`：返回 `Promise<Array<{name, address, lng, lat}>>`，坐标统一为内部 GCJ-02（百度 BD-09 结果已转换）。该方法直接调用所选厂商前端 JS SDK 的地点检索，不经过服务端代理：腾讯走 `TMap.service.Suggestion`（`MapProvider::sdkUrl()` 生成的腾讯 SDK 地址已追加 `libraries=service`），高德按需加载 `AMap.PlaceSearch` 插件，百度使用内置 `BMapGL.LocalSearch`（优先以「全国」为检索区域，不被当前 SDK 版本接受时回退为地图实例所在城市）。检索能力需在对应厂商控制台为该 Key 开通地点检索 / Web 服务权限，否则 `Promise` 会以带厂商错误信息的 `Error` 拒绝。后台标注表单的「地点搜索」即用 `ctx.search()` 展示候选列表、再用 `ctx.locate()` 定位。
+
+1.0.12 起，组件对百度坐标做了墨卡托兜底：百度 GL 部分版本 `BMapGL.LocalSearch` 返回的 `poi.point` 以及个别场景的地图点击坐标为 BD09MC 米制坐标（数值量级千万/百万），组件通过 `BD09MC_TO_BD09` 官方 MC2LL 系数表与 `bd09McToBd09()` 将其还原为 BD-09 经纬度后再转内部 GCJ-02，避免回填出超出 ±180 / ±90 的非法经纬度导致保存校验失败。既有方法签名与行为保持不变。
 
 ## 七、Blade 片段
 
@@ -357,3 +359,4 @@ fetch('/api/cmspro/maps/markers?category=' + encodeURIComponent('门店'))
 | 1.0.12 | 2026-12-16 | 开发团队 | 后台标注表单「信息窗图片」新增上传功能（调用系统附件上传接口并回填地址、缩略图预览与移除）；纯后台界面调整，组件版本号保持 1.0.11，配置项与四类扩展接口不变 |
 | 1.0.13 | 2026-12-16 | 开发团队 | 修复设置页「默认厂商」下拉被容器裁剪遮挡（Tab 容器 overflow 改为 visible、下拉层级抬高），标注表单 Tab 容器同步处理；纯后台样式修复，组件版本号保持 1.0.11，配置项与四类扩展接口不变 |
 | 1.0.14 | 2026-12-16 | 开发团队 | 后台标注表单「信息窗图片」新增「选择图片」按钮（复用框架附件管理选择器并回填地址）；纯后台界面调整，组件版本号保持 1.0.11，配置项与四类扩展接口不变 |
+| 1.0.15 | 2026-12-16 | 开发团队 | 组件新增 BD09MC（百度墨卡托米制坐标）→ BD-09 还原逻辑，`search()` 百度分支与百度地图点击回调越界坐标自动还原，修复保存报「经度超出有效范围」；组件版本号同步 1.0.12。四类扩展接口的既有方法签名与行为保持不变 |

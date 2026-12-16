@@ -13,7 +13,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.11';
+    var VERSION = '1.0.12';
     var SDK_CACHE = {};
     var DEFAULT_MARKER_COLOR = '#1e9fff';
     var BAIDU_CALLBACK = '__cmsproMapsBaiduReady';
@@ -399,6 +399,51 @@
         return { lng: z * Math.cos(theta), lat: z * Math.sin(theta) };
     }
 
+    /** BD-09 墨卡托米制坐标（BD09MC）分带阈值与反算系数（百度官方 MC2LL 表）。 */
+    var BD09MC_BANDS = [12890594.86, 8362377.87, 5591021, 3481989.83, 1678043.12, 0];
+    var BD09MC_TO_BD09 = [
+        [1.410526172116255e-8, 0.00000898305509648872, -1.9939833816331, 200.9824383106796, -187.2403703815547,
+            91.6087516669843, -23.38765649603339, 2.57121317296198, -0.03801003308653, 17337981.2],
+        [-7.435856389565537e-9, 0.000008983055097726239, -0.78625201886289, 96.32687599759846, -1.85204757529826,
+            -59.36935905485877, 47.40033549296737, -16.50741931063887, 2.28786674699375, 10260144.86],
+        [-3.030883460898826e-8, 0.00000898305509983578, 0.30071316287616, 59.74293618442277, 7.357984074871,
+            -25.38371002664745, 13.45380521110908, -3.29883767235584, 0.32710905363475, 6856817.37],
+        [-1.981981304930552e-8, 0.000008983055099779535, 0.03278182852591, 40.31678527705744, 0.65659298677277,
+            -4.44255534477492, 0.85341911805263, 0.12923347998204, -0.04625736007561, 4482777.06],
+        [3.09191371068437e-9, 0.000008983055096812155, 0.00006995724062, 23.10934304144901, -0.00023663490511,
+            -0.6321817810242, -0.00663494467273, 0.03430082397953, -0.00466043876332, 2555164.4],
+        [2.890871144776878e-9, 0.000008983055095805407, -3.068298e-8, 7.47137025468032, -0.00000353937994,
+            -0.02145144861037, -0.00001234426596, 0.00010322952773, -0.00000323890364, 826088.5]
+    ];
+
+    /**
+     * 百度墨卡托米制坐标（BD09MC）→ BD-09 经纬度。
+     * 百度 GL 部分版本 LocalSearch 返回的 poi.point 为 BD09MC（数值量级千万/百万），
+     * 直接当经纬度回填会超出 ±180 / ±90 导致保存校验失败，这里按官方 MC2LL 公式还原。
+     */
+    function bd09McToBd09(lng, lat) {
+        var x = Number(lng);
+        var y = Number(lat);
+        if (!isFinite(x) || !isFinite(y)) return { lng: x, lat: y };
+        var absY = Math.abs(y);
+        var ax = BD09MC_TO_BD09[BD09MC_TO_BD09.length - 1];
+        for (var i = 0; i < BD09MC_BANDS.length; i++) {
+            if (absY >= BD09MC_BANDS[i]) { ax = BD09MC_TO_BD09[i]; break; }
+        }
+        var outLng = ax[0] + ax[1] * x;
+        var t = absY / ax[9];
+        var outLat = ax[2] + ax[3] * t + ax[4] * Math.pow(t, 2) + ax[5] * Math.pow(t, 3) +
+            ax[6] * Math.pow(t, 4) + ax[7] * Math.pow(t, 5) + ax[8] * Math.pow(t, 6);
+        return { lng: outLng, lat: y < 0 ? -outLat : outLat };
+    }
+
+    /** 是否为合法经纬度度数范围；超出说明拿到的是投影/米制坐标，需要先还原。 */
+    function isDegreeLatLng(lng, lat) {
+        var x = Number(lng);
+        var y = Number(lat);
+        return isFinite(x) && isFinite(y) && Math.abs(x) <= 180 && Math.abs(y) <= 90;
+    }
+
     /** GCJ-02 → 目标厂商地图坐标（百度底图为 BD-09；与后端 CoordinateConverter::forProvider 一致）。 */
     function fromInternal(lng, lat, provider) {
         if (provider !== 'baidu') return { lng: lng, lat: lat };
@@ -509,7 +554,16 @@
                         var count = Number(results.getCurrentNumPois()) || 0;
                         for (var i = 0; i < count; i++) {
                             var poi = results.getPoi(i) || {};
-                            var point = readPoint(poi.point, poi.title, poi.address);
+                            var rawPoint = poi.point || {};
+                            var rawLng = typeof rawPoint.getLng === 'function' ? rawPoint.getLng() : Number(rawPoint.lng);
+                            var rawLat = typeof rawPoint.getLat === 'function' ? rawPoint.getLat() : Number(rawPoint.lat);
+                            // 百度 GL 部分版本 LocalSearch 返回 BD09MC 米制坐标，先还原为 BD-09 经纬度
+                            if (!isDegreeLatLng(rawLng, rawLat)) {
+                                var ll = bd09McToBd09(rawLng, rawLat);
+                                rawLng = ll.lng;
+                                rawLat = ll.lat;
+                            }
+                            var point = readPoint({ lng: rawLng, lat: rawLat }, poi.title, poi.address);
                             if (point) list.push(point);
                         }
                     }
@@ -667,7 +721,15 @@
                 });
             } else {
                 ctx.map.addEventListener('click', function (evt) {
-                    var p = toInternal(evt.point.lng, evt.point.lat, provider);
+                    var clickLng = Number(evt.point.lng);
+                    var clickLat = Number(evt.point.lat);
+                    // 兜底：点击事件若返回 BD09MC 米制坐标，先还原为 BD-09 经纬度
+                    if (!isDegreeLatLng(clickLng, clickLat)) {
+                        var clickLl = bd09McToBd09(clickLng, clickLat);
+                        clickLng = clickLl.lng;
+                        clickLat = clickLl.lat;
+                    }
+                    var p = toInternal(clickLng, clickLat, provider);
                     callback(p.lng, p.lat);
                 });
             }

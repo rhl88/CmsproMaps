@@ -1,7 +1,7 @@
 # 地图应用 · 特性清单
 
-> 版本：1.0.14 | 更新日期：2026-12-16
-> 应用版本：1.0.14 | 应用 ID：`cmspro.maps`
+> 版本：1.0.15 | 更新日期：2026-12-16
+> 应用版本：1.0.15 | 应用 ID：`cmspro.maps`
 
 > 本文档整理本应用覆盖的 CmsPro v5 框架特性，并标注对应实现位置，作为后续开发与二次开发的参考。
 
@@ -173,3 +173,4 @@
 | 1.0.12 | 2026-12-16 | 标注表单「信息窗图片」新增上传功能：地址输入框右侧「上传图片」按钮（`#btnUploadImage`）触发隐藏文件输入（`#imageFileInput`，`accept="image/*"`，不设 name 不随表单提交），调用系统附件上传接口 `/api/admin/attachments/upload`（`files[]`），成功后回填 `#image` 并刷新缩略图预览（`#imagePreviewBox` / `#imagePreview`），支持「移除」（`#btnRemoveImage`）与失败原因提示；手动输入 http(s) 地址实时预览，非 http(s) 协议不渲染；编辑页回填后同步预览；新增 `MarkerFormImageUploadTest` 4 个回归用例，应用级测试 153 个（628 assertions）；无数据库变更 |
 | 1.0.13 | 2026-12-16 | 修复设置页「地图厂商」Tab「默认厂商」下拉被容器遮挡：`.settings-tab` 由 `overflow: hidden` 改为 `overflow: visible`（顶部圆角由 `.layui-tab-title` 自身补齐），下拉所在表单项增加 `.provider-select-item`（`position: relative; z-index: 30`），`.provider-select-item .layui-form-select dl` 层级设为 `9999`；标注表单 `.cmspro-maps-tab` 同步改为 `overflow: visible` 防止同类裁剪；新增 2 个回归用例，应用级测试 155 个（638 assertions）；无数据库变更 |
 | 1.0.14 | 2026-12-16 | 标注表单「信息窗图片」在「上传图片」右侧新增「选择图片」按钮（`#btnPickImage`）：通过 `parent.layer.open` 打开框架附件选择器 `/admin/attachment?picker=1`（独立页时回退本地 `layer.open`），选中附件后读取 `sessionStorage.selectedAttachmentUrl` 回填 `#image` 并刷新缩略图预览（同步清理批量回传 key）；新增 3 个回归用例，应用级测试 158 个（661 assertions）；无数据库变更 |
+| 1.0.15 | 2026-12-16 | 修复百度地图检索返回 BD09MC 墨卡托米制坐标导致保存报「经度超出有效范围」：组件新增 `BD09MC_TO_BD09` 系数表、`bd09McToBd09()` 与 `isDegreeLatLng()`，`searchBaidu()` 与百度地图点击回调遇到越界坐标先按官方 MC2LL 公式还原为 BD-09 经纬度再走 `toInternal()` 转内部 GCJ-02；表单提交前增加 `Math.abs(lng) > 180 || Math.abs(lat) > 90` 兜底校验并切回「地图信息」Tab 提示；组件版本号升至 1.0.12；新增 1 个回归用例，应用级测试 159 个（671 assertions）；无数据库变更 |

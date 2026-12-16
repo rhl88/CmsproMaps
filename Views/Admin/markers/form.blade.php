@@ -551,6 +551,14 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
 
     form.on('submit(save)', function (data) {
         if (submitting) { return false; }
+        // 兜底校验经纬度范围，避免把墨卡托米制坐标等非法值提交到后端才报错
+        var checkLng = Number(trimText($('#lng').val()));
+        var checkLat = Number(trimText($('#lat').val()));
+        if (!isFinite(checkLng) || !isFinite(checkLat) || Math.abs(checkLng) > 180 || Math.abs(checkLat) > 90) {
+            element.tabChange('markerTab', 0);
+            layer.msg('经纬度超出有效范围，请在地图上重新选点或搜索定位', { icon: 2 });
+            return false;
+        }
         submitting = true;
         var loadIndex = layer.load(2);
         var isEdit = id && id !== '0';
