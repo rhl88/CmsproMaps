@@ -23,7 +23,7 @@ class MarkerFormImageUploadTest extends CmsproMapsTestCase
         $this->assertNotFalse($infoTabStart, '未找到标注信息 Tab');
         $infoTab = substr($html, $infoTabStart);
 
-        foreach (['name="image"', 'id="image"', 'id="btnUploadImage"', 'id="imageFileInput"',
+        foreach (['name="image"', 'id="image"', 'id="btnUploadImage"', 'id="btnPickImage"', 'id="imageFileInput"',
                      'id="imagePreviewBox"', 'id="imagePreview"', 'id="btnRemoveImage"'] as $needle) {
             $this->assertStringContainsString($needle, $infoTab, '标注信息 Tab 缺少：' . $needle);
         }
@@ -88,5 +88,63 @@ class MarkerFormImageUploadTest extends CmsproMapsTestCase
         $this->get('/admin/cmspro/maps/markers/create')
             ->assertOk()
             ->assertSee('/^https?:\/\//i.test(url)', false);
+    }
+
+    /** 「选择图片」按钮位于「上传图片」右侧，点击打开附件管理选择器。 */
+    public function test_选择图片按钮位于上传按钮右侧(): void
+    {
+        $this->actingAdmin();
+
+        $html = $this->get('/admin/cmspro/maps/markers/create')->assertOk()->getContent();
+
+        $uploadPos = strpos($html, 'id="btnUploadImage"');
+        $pickPos = strpos($html, 'id="btnPickImage"');
+        $filePos = strpos($html, 'id="imageFileInput"');
+
+        $this->assertNotFalse($uploadPos, '缺少上传按钮');
+        $this->assertNotFalse($pickPos, '缺少选择图片按钮');
+        $this->assertNotFalse($filePos, '缺少文件输入');
+        $this->assertGreaterThan($uploadPos, $pickPos, '「选择图片」按钮必须位于「上传图片」按钮右侧');
+        $this->assertGreaterThan($uploadPos, $filePos);
+        $this->assertStringContainsString('<button type="button" class="layui-btn layui-btn-primary" id="btnPickImage"><i class="fa fa-picture-o" aria-hidden="true"></i> 选择图片</button>', $html);
+        // 选择器按钮不参与表单提交
+        $this->assertStringNotContainsString('name="btnPickImage"', $html);
+    }
+
+    /** 选择图片脚本调用框架附件选择器（picker=1），回传地址后回填并刷新预览。 */
+    public function test_选择图片脚本调用附件选择器并回填(): void
+    {
+        $this->actingAdmin();
+
+        $this->get('/admin/cmspro/maps/markers/create')
+            ->assertOk()
+            ->assertSee('function pickImageFromAttachment()', false)
+            ->assertSee("'/admin/attachment?picker=1'", false)
+            ->assertSee('type: 2', false)
+            ->assertSee('parent.layer', false)
+            ->assertSee("sessionStorage.removeItem('selectedAttachmentUrl')", false)
+            ->assertSee("sessionStorage.getItem('selectedAttachmentUrl')", false)
+            ->assertSee("sessionStorage.removeItem('selectedAttachmentUrls')", false)
+            ->assertSee("$('#btnPickImage').on('click', pickImageFromAttachment)", false)
+            ->assertSee("$('#image').val(url)", false)
+            ->assertSee('syncImagePreview();', false);
+    }
+
+    /** 编辑页同样带「选择图片」按钮。 */
+    public function test_编辑页同样带选择图片按钮(): void
+    {
+        $this->actingAdmin();
+        $marker = \App\Apps\CmsproMaps\Models\MapMarker::create([
+            'title'  => '测试点位',
+            'lng'    => 116.397428,
+            'lat'    => 39.90923,
+            'status' => 1,
+            'sort'   => 0,
+        ]);
+
+        $this->get('/admin/cmspro/maps/markers/' . $marker->id . '/edit')
+            ->assertOk()
+            ->assertSee('id="btnPickImage"', false)
+            ->assertSee("$('#btnPickImage').on('click', pickImageFromAttachment)", false);
     }
 }

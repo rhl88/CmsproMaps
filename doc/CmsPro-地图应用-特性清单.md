@@ -1,7 +1,7 @@
 # 地图应用 · 特性清单
 
-> 版本：1.0.13 | 更新日期：2026-12-16
-> 应用版本：1.0.13 | 应用 ID：`cmspro.maps`
+> 版本：1.0.14 | 更新日期：2026-12-16
+> 应用版本：1.0.14 | 应用 ID：`cmspro.maps`
 
 > 本文档整理本应用覆盖的 CmsPro v5 框架特性，并标注对应实现位置，作为后续开发与二次开发的参考。
 
@@ -172,3 +172,4 @@
 | 1.0.11 | 2026-12-16 | 标注表单改用 Tab 分组（`lay-filter="markerTab"`）：「地图信息」Tab 内经度 / 纬度同一行（`.cmspro-maps-inline-row` 弹性两格）→ 地点搜索（输入框 + 搜索按钮 + 搜索结果列表 `#mapSearchResults`）→ 地图选点（`#marker-picker`）；标注名称、分类、地址、联系人等其余字段全部归入「标注信息」Tab；地点搜索改为直接调用所选厂商前端 JS SDK 的地点检索：腾讯 `TMap.service.Suggestion`（`MapProvider::sdkUrl()` 腾讯地址新增 `libraries=service`）、高德按需 `AMap.PlaceSearch`、百度 `BMapGL.LocalSearch`（结果 BD-09 转内部 GCJ-02）；`pick()` 上下文新增 `search(keyword)`；点击结果回填经纬度并调用 `locate(lng, lat)` 定位，不再依赖服务端 Web API 代理与服务端密钥；组件版本号同步 1.0.11；`MarkerFormSearchTest` 更新为 6 个回归用例，应用级测试 149 个（594 assertions）；无数据库变更 |
 | 1.0.12 | 2026-12-16 | 标注表单「信息窗图片」新增上传功能：地址输入框右侧「上传图片」按钮（`#btnUploadImage`）触发隐藏文件输入（`#imageFileInput`，`accept="image/*"`，不设 name 不随表单提交），调用系统附件上传接口 `/api/admin/attachments/upload`（`files[]`），成功后回填 `#image` 并刷新缩略图预览（`#imagePreviewBox` / `#imagePreview`），支持「移除」（`#btnRemoveImage`）与失败原因提示；手动输入 http(s) 地址实时预览，非 http(s) 协议不渲染；编辑页回填后同步预览；新增 `MarkerFormImageUploadTest` 4 个回归用例，应用级测试 153 个（628 assertions）；无数据库变更 |
 | 1.0.13 | 2026-12-16 | 修复设置页「地图厂商」Tab「默认厂商」下拉被容器遮挡：`.settings-tab` 由 `overflow: hidden` 改为 `overflow: visible`（顶部圆角由 `.layui-tab-title` 自身补齐），下拉所在表单项增加 `.provider-select-item`（`position: relative; z-index: 30`），`.provider-select-item .layui-form-select dl` 层级设为 `9999`；标注表单 `.cmspro-maps-tab` 同步改为 `overflow: visible` 防止同类裁剪；新增 2 个回归用例，应用级测试 155 个（638 assertions）；无数据库变更 |
+| 1.0.14 | 2026-12-16 | 标注表单「信息窗图片」在「上传图片」右侧新增「选择图片」按钮（`#btnPickImage`）：通过 `parent.layer.open` 打开框架附件选择器 `/admin/attachment?picker=1`（独立页时回退本地 `layer.open`），选中附件后读取 `sessionStorage.selectedAttachmentUrl` 回填 `#image` 并刷新缩略图预览（同步清理批量回传 key）；新增 3 个回归用例，应用级测试 158 个（661 assertions）；无数据库变更 |

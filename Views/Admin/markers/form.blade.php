@@ -165,6 +165,7 @@
                             <div class="cmspro-maps-upload-row">
                                 <input type="text" name="image" id="image" autocomplete="off" class="layui-input" maxlength="255" placeholder="请输入 http(s) 图片地址，或点击右侧上传">
                                 <button type="button" class="layui-btn layui-btn-normal" id="btnUploadImage"><i class="fa fa-upload" aria-hidden="true"></i> 上传图片</button>
+                                <button type="button" class="layui-btn layui-btn-primary" id="btnPickImage"><i class="fa fa-picture-o" aria-hidden="true"></i> 选择图片</button>
                                 <input type="file" id="imageFileInput" accept="image/*" hidden>
                             </div>
                             <div class="cmspro-maps-upload-preview" id="imagePreviewBox" hidden>
@@ -300,6 +301,39 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
         }
     }
 
+    /** 从系统附件管理选择图片：打开框架附件选择器（picker=1），回传地址后回填并刷新预览。 */
+    function pickImageFromAttachment() {
+        var hostLayer = (parent && parent.layer) ? parent.layer : layer;
+        if (!hostLayer || typeof hostLayer.open !== 'function') {
+            layer.msg('当前页面无法打开附件选择器', { icon: 2 });
+            return;
+        }
+        sessionStorage.removeItem('selectedAttachmentUrl');
+        sessionStorage.removeItem('selectedAttachmentUrls');
+        hostLayer.open({
+            type: 2,
+            title: '从附件管理选择图片',
+            area: ['90%', '80%'],
+            maxmin: true,
+            success: function (layero, idx) {
+                if (typeof hostLayer.full === 'function') {
+                    hostLayer.full(idx);
+                }
+            },
+            content: '/admin/attachment?picker=1',
+            end: function () {
+                var url = sessionStorage.getItem('selectedAttachmentUrl') || '';
+                sessionStorage.removeItem('selectedAttachmentUrl');
+                sessionStorage.removeItem('selectedAttachmentUrls');
+                if (url) {
+                    $('#image').val(url);
+                    syncImagePreview();
+                    layer.msg('已选择图片', { icon: 1, time: 1000 });
+                }
+            }
+        });
+    }
+
     /** 上传信息窗图片：走系统附件上传接口，成功后回填地址并刷新预览。 */
     function uploadImage(fileInput) {
         var files = fileInput.files;
@@ -359,6 +393,7 @@ layui.use(['form', 'layer', 'jquery', 'element'], function () {
     $('#btnUploadImage').on('click', function () {
         $('#imageFileInput').trigger('click');
     });
+    $('#btnPickImage').on('click', pickImageFromAttachment);
     $('#imageFileInput').on('change', function () {
         uploadImage(this);
     });
