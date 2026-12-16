@@ -65,6 +65,17 @@ class SettingServiceTest extends CmsproMapsTestCase
         $this->assertFalse($service->isConfigured('tencent'));
     }
 
+    public function test_腾讯签名密钥加密存储并可读取(): void
+    {
+        $service = app(SettingService::class);
+        $service->set(['tencent_js_sk' => 'MY-TENCENT-SK']);
+
+        $stored = ConfigItem::where('code', 'app_cmspro_maps_tencent_js_sk')->value('value');
+        $this->assertStringStartsWith('eyJpdiI6', (string) $stored, '腾讯 SK 必须加密存储');
+        $this->assertSame('MY-TENCENT-SK', app(SettingService::class)->get('tencent_js_sk'));
+        $this->assertSame('MY-TENCENT-SK', app(SettingService::class)->tencentServiceSk());
+    }
+
     public function test_配置对应厂商密钥后判定为就绪(): void
     {
         $service = app(SettingService::class);

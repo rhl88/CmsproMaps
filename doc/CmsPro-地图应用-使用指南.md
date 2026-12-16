@@ -1,7 +1,7 @@
 # 地图应用 · 使用指南
 
-> 版本：1.0.15 | 更新日期：2026-12-16
-> 应用版本：1.0.15 | 应用 ID：`cmspro.maps`
+> 版本：1.0.16 | 更新日期：2026-12-16
+> 应用版本：1.0.16 | 应用 ID：`cmspro.maps`
 
 > 本指南帮助使用者安装、配置、运行和验证地图应用。
 
@@ -81,7 +81,7 @@ SELECT (SELECT COUNT(*) FROM `app_cmspro_maps_categories`) AS category_count,
 
 | 厂商 | 控制台入口 | 前端 SDK 所需 | 服务端 Web API 所需 | 备注 |
 |------|-----------|--------------|--------------------|------|
-| 腾讯地图 | 腾讯位置服务 [lbs.qq.com](https://lbs.qq.com) → 控制台 → 应用管理 → 创建应用 → 添加 Key | Web 端 JavaScript GL 类型的 Key | 同一 Key 勾选「WebServiceAPI」 | 前端 Key 与服务端 Key 可以是同一个，也可以分开申请 |
+| 腾讯地图 | 腾讯位置服务 [lbs.qq.com](https://lbs.qq.com) → 控制台 → 应用管理 → 创建应用 → 添加 Key | Web 端 JavaScript GL 类型的 Key；若该 Key 的 WebServiceAPI 开启「签名校验」，还需填写同 Key 的 SK | 同一 Key 勾选「WebServiceAPI」 | 前端 Key 与服务端 Key 可以是同一个，也可以分开申请；地点检索报「签名验证失败（111）」时填写「腾讯 JS SK」，或把 WebServiceAPI 校验方式改为「域名白名单」 |
 | 高德地图 | 高德开放平台 [lbs.amap.com](https://lbs.amap.com) → 控制台 → 应用管理 → 创建新应用 → 添加 Key | 「Web端 (JS API)」类型的 Key，同时会生成 `securityJsCode` 安全密钥 | 「Web服务」类型的 Key | JS API 2.0 自 2021-12-02 起强制要求安全密钥，不填会报 `INVALID_USER_SCODE` |
 | 百度地图 | 百度地图开放平台 [lbsyun.baidu.com](https://lbsyun.baidu.com) → 控制台 → 应用管理 → 创建应用 | 「浏览器端」类型的 AK，并开启 JavaScript GL | 「服务端」类型的 AK，并开启逆地理编码权限 | 应用需设置 Referer 白名单（浏览器端）或 IP 白名单（服务端） |
 
@@ -90,8 +90,8 @@ SELECT (SELECT COUNT(*) FROM `app_cmspro_maps_categories`) AS category_count,
 1. 打开后台「地图 → 应用设置」。页面按「地图厂商 / 默认视图 / 服务端 Web API 代理」三个 Tab 分组展示，三组配置共用同一个表单，切换页签不会丢失已填内容，改完任一页签后统一点击「保存设置」即可。
 2. 在「默认地图厂商」中选择本次要使用的厂商（腾讯 / 高德 / 百度）。
 3. 在对应厂商的**文本框**中粘贴申请到的密钥（文本框会直接显示已配置的密钥，输入新值即覆盖）：
-   - 腾讯：填写「腾讯 JS Key」；
-   - 高德：填写「高德 JS Key」与「高德安全密钥」两项；
+   - 腾讯：填写「腾讯 JS Key」；若该 Key 的 WebServiceAPI 开启了「签名校验」，再填写「腾讯 JS SK」（控制台 Key 设置中复制）；
+   - 高德：填写「高德 JS Key」与「高德安全密钥」两项；JS Key 必须是「Web端(JS API)」类型（误填「Web服务」类型 Key 时地点检索会报 `USERKEY_PLAT_NOMATCH / 10009`），安全密钥需与 JS Key 属于同一应用；
    - 百度：填写「百度 JS AK」。
 4. 如需服务端代理：打开「启用代理」开关，并填写对应厂商的「Web 服务」类型密钥。设置页共三个开关：「允许 iframe 嵌入」「启用服务端代理」「记录钩子日志」，请按实际需要开启。
 5. 点击「保存设置」。密钥会经 Laravel `Crypt` 加密后写入 `config_items`；再次打开设置页时，文本框会解密后**明文回显**已配置的密钥，不做脱敏。清空某个文本框并保存即删除该密钥。保存后应用会清除配置缓存，并执行 `route:clear` 与 `config:clear`，使厂商切换与前台访问路径立即生效。
@@ -275,3 +275,4 @@ CmsproMaps/
 | 1.0.13 | 2026-12-16 | 修复设置页「地图厂商」Tab 的「默认厂商」下拉被容器裁剪/遮挡：`.settings-tab` 改为 `overflow: visible`（顶部圆角由标题栏补齐），下拉所在表单项加 `.provider-select-item` 抬高层级；标注表单 Tab 容器同步改为 `overflow: visible`，避免同类下拉被裁剪；应用级测试 155 个（638 assertions）；无数据库变更 |
 | 1.0.14 | 2026-12-16 | 标注表单「信息窗图片」在「上传图片」右侧新增「选择图片」按钮，打开框架附件管理选择器（`/admin/attachment?picker=1`），选中附件后回填地址并刷新预览；编辑页同步生效；新增 3 个回归用例，应用级测试 158 个（661 assertions）；无数据库变更 |
 | 1.0.15 | 2026-12-16 | 修复保存标注报「经度超出有效范围」：百度地图地点检索返回 BD09MC 墨卡托米制坐标时自动还原为 BD-09 经纬度再转内部 GCJ-02；表单提交前校验经纬度范围并给出明确提示；应用级测试 159 个（671 assertions）；无数据库变更 |
+| 1.0.16 | 2026-12-16 | 前端地点检索故障修复：腾讯新增可选配置项「腾讯 JS SK」（`tencent_js_sk`，加密存储，设置页腾讯面板填报，随渲染配置 `serviceSk` 下发），`TMap.service.Suggestion` 开启 WebServiceAPI 签名校验时通过 `servicesk` 参数携带 SK；腾讯/高德检索失败按厂商状态码映射为可操作中文提示（腾讯 111/110/199/190/311/120/121，高德 10009/10008/10001/10006/10002/10012/10003/10004），并兼容高德回调 result 为字符串或嵌套 origin 的错误结构；设置页补充腾讯 SK 与高德 JS Key / 安全密钥填写说明；组件版本号升至 1.0.13；新增 2 个回归用例，应用级测试 161 个（689 assertions）；新增配置项 `app_cmspro_maps_tencent_js_sk`（由应用设置页按需写入，无需手工建表） |

@@ -89,6 +89,16 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="layui-form-item">
+                                <label class="layui-form-label" for="tencent_js_sk">腾讯 JS SK</label>
+                                <div class="layui-input-block">
+                                    <input type="text" name="tencent_js_sk" id="tencent_js_sk" value="{{ $values['tencent_js_sk'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="未开启签名校验可留空">
+                                    <div class="config-tips">
+                                        @if ($hasKeys['tencent_js_sk'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
+                                        腾讯控制台 → Key 设置 → WebServiceAPI 开启「签名校验」时必须填写对应 SK；也可改为「域名白名单」校验，无需填写 SK。
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         {{-- 高德表单：仅默认厂商为高德时显示 --}}
@@ -99,7 +109,7 @@
                                     <input type="text" name="amap_js_key" id="amap_js_key" value="{{ $values['amap_js_key'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入高德 JS Key">
                                     <div class="config-tips">
                                         @if ($hasKeys['amap_js_key'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
-                                        申请入口：lbs.amap.com → 控制台 → 应用类型选「Web端(JS API)」。
+                                        申请入口：lbs.amap.com → 控制台 → 应用类型选「Web端(JS API)」。地点检索要求 JS Key 与安全密钥配套，误填「Web服务」类型的 Key 会报 10009 平台不匹配。
                                     </div>
                                 </div>
                             </div>
@@ -109,7 +119,7 @@
                                     <input type="text" name="amap_security_code" id="amap_security_code" value="{{ $values['amap_security_code'] ?? '' }}" class="layui-input" autocomplete="off" placeholder="请输入 securityJsCode">
                                     <div class="config-tips">
                                         @if ($hasKeys['amap_security_code'] ?? false)<span class="key-status">已配置</span>@else<span class="key-missing">未配置</span>@endif
-                                        商业用途建议改用后端代理转发，避免前端明文暴露安全密钥。
+                                        请填写与「高德 JS Key」同一应用下的安全密钥 securityJsCode（JS API 2.0 强制要求）。商业用途建议改用后端代理转发，避免前端明文暴露安全密钥。
                                     </div>
                                 </div>
                             </div>

@@ -73,6 +73,10 @@ class MapService
         $config['securityConfig'] = $provider === MapProvider::AMAP
             ? MapProvider::securityConfig($provider, $this->settings->securityCode())
             : [];
+        // 腾讯 Key 开启 WebServiceAPI 签名校验时，前端 Suggestion 检索需携带 SK（servicesk 参数）
+        $config['serviceSk'] = $provider === MapProvider::TENCENT && $configured
+            ? $this->settings->tencentServiceSk()
+            : '';
         $config['coordinateSystem'] = MapProvider::coordinateSystem($provider);
 
         // 默认中心点以 GCJ-02 存储，输出前转换为目标厂商坐标系（百度为 BD-09）

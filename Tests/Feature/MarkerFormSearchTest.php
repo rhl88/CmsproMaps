@@ -145,7 +145,7 @@ class MarkerFormSearchTest extends CmsproMapsTestCase
     {
         $js = (string) file_get_contents(base_path('app/Apps/CmsproMaps/Assets/js/cmspro-maps.js'));
 
-        $this->assertStringContainsString("var VERSION = '1.0.12';", $js);
+        $this->assertStringContainsString("var VERSION = '1.0.13';", $js);
         $this->assertStringContainsString('function fromInternal(', $js);
         $this->assertStringContainsString('ctx.locate = function (lng, lat)', $js);
         $this->assertStringContainsString('ctx.map.setCenter(new api.LatLng(p.lat, p.lng))', $js, '腾讯定位平移');
@@ -157,7 +157,18 @@ class MarkerFormSearchTest extends CmsproMapsTestCase
         // 前端 SDK 地点检索：三家各自的服务能力
         $this->assertStringContainsString('ctx.search = function (keyword)', $js);
         $this->assertStringContainsString('api.service.Suggestion', $js, '腾讯检索走 TMap.service.Suggestion');
-        $this->assertStringContainsString('suggestion.getSuggestions({ keyword: keyword })', $js);
+        $this->assertStringContainsString('suggestion.getSuggestions(params)', $js);
+        // 腾讯 Key 开启 WebServiceAPI 签名校验时通过 servicesk 携带 SK
+        $this->assertStringContainsString('function searchTencent(api, keyword, serviceSk)', $js);
+        $this->assertStringContainsString('if (serviceSk) { params.servicesk = serviceSk; }', $js);
+        $this->assertStringContainsString('searchTencent(api, text, config.serviceSk)', $js);
+        $this->assertStringContainsString("serviceSk: config.serviceSk || ''", $js);
+        // 腾讯/高德检索错误映射为可操作中文提示
+        $this->assertStringContainsString('function tencentSearchError(res, fallback)', $js);
+        $this->assertStringContainsString('腾讯地图检索失败：当前 Key 开启了 WebServiceAPI 签名校验', $js);
+        $this->assertStringContainsString('function amapSearchError(result)', $js);
+        $this->assertStringContainsString("info === 'USERKEY_PLAT_NOMATCH' || infocode === '10009'", $js);
+        $this->assertStringContainsString('高德地图 Key 与平台不匹配（10009）', $js);
         $this->assertStringContainsString("api.plugin('AMap.PlaceSearch'", $js, '高德按需加载 PlaceSearch 插件');
         $this->assertStringContainsString('placeSearch.search(keyword, function (status, result)', $js);
         $this->assertStringContainsString("new api.LocalSearch('全国', options)", $js, '百度本地检索优先全国范围');
@@ -192,6 +203,29 @@ class MarkerFormSearchTest extends CmsproMapsTestCase
         $url = MapProvider::sdkUrl(MapProvider::TENCENT, 'UNIT-TEST-KEY');
         $this->assertStringContainsString('libraries=service', $url);
         $this->assertStringContainsString('key=UNIT-TEST-KEY', $url);
+    }
+
+    /** 腾讯 SK 可在设置页配置，并在腾讯默认厂商下随渲染配置下发前端；其他厂商不下发。 */
+    public function test_设置页可配置腾讯SK并下发前端配置(): void
+    {
+        $this->actingAdmin();
+        app(\App\Apps\CmsproMaps\Services\SettingService::class)->set([
+            'provider'       => 'tencent',
+            'tencent_js_key' => 'TENCENT-JS-KEY',
+            'tencent_js_sk'  => 'TENCENT-JS-SK',
+        ]);
+
+        $this->get('/admin/cmspro/maps/settings')
+            ->assertOk()
+            ->assertSee('name="tencent_js_sk"', false)
+            ->assertSee('value="TENCENT-JS-SK"', false)
+            ->assertSee('腾讯 JS SK', false);
+
+        $mapService = app(\App\Apps\CmsproMaps\Services\MapService::class);
+        $this->assertSame('TENCENT-JS-SK', $mapService->renderConfig()['serviceSk']);
+
+        app(\App\Apps\CmsproMaps\Services\SettingService::class)->set(['provider' => 'amap']);
+        $this->assertSame('', $mapService->renderConfig()['serviceSk'], '非腾讯厂商不下发 serviceSk');
     }
 
     /** 标注表单 Tab 容器不裁剪下拉列表：overflow 为 visible，顶部圆角由标题栏自身补齐。 */

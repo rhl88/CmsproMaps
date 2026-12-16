@@ -18,7 +18,7 @@ class SettingService
 {
     /** 设置接口允许写入的配置项白名单（与 manifest.json 的 config_groups 逐项对应）。 */
     public const ALLOWED_KEYS = [
-        'provider', 'tencent_js_key', 'amap_js_key', 'amap_security_code', 'baidu_js_ak',
+        'provider', 'tencent_js_key', 'tencent_js_sk', 'amap_js_key', 'amap_security_code', 'baidu_js_ak',
         'default_lng', 'default_lat', 'default_zoom', 'access_path', 'allow_embed',
         'server_api_enabled', 'enable_hook_log', 'tencent_server_key', 'amap_server_key',
         'baidu_server_ak', 'http_timeout',
@@ -26,7 +26,7 @@ class SettingService
 
     /** 需要加密存储的配置项白名单（不含前缀的 name）。 */
     public const ENCRYPTED_CODES = [
-        'tencent_js_key', 'amap_js_key', 'amap_security_code', 'baidu_js_ak',
+        'tencent_js_key', 'tencent_js_sk', 'amap_js_key', 'amap_security_code', 'baidu_js_ak',
         'tencent_server_key', 'amap_server_key', 'baidu_server_ak',
     ];
 
@@ -155,6 +155,15 @@ class SettingService
             MapProvider::BAIDU   => 'baidu_js_ak',
             default              => '',
         }, '');
+    }
+
+    /**
+     * 腾讯地图 WebServiceAPI 签名密钥（SK）。
+     * 腾讯 Key 开启「签名校验」时，前端 JS SDK 的 Suggestion 检索需通过 servicesk 参数携带。
+     */
+    public function tencentServiceSk(): string
+    {
+        return (string) $this->get('tencent_js_sk', '');
     }
 
     /** 高德 JS API 2.0 安全密钥。 */

@@ -13,7 +13,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.12';
+    var VERSION = '1.0.13';
     var SDK_CACHE = {};
     var DEFAULT_MARKER_COLOR = '#1e9fff';
     var BAIDU_CALLBACK = '__cmsproMapsBaiduReady';
@@ -140,6 +140,7 @@
             configured: config.configured === true,
             sdkUrl: config.sdkUrl || '',
             securityConfig: config.securityConfig || {},
+            serviceSk: config.serviceSk || '',
             center: config.center || { lng: 116.397428, lat: 39.90923 },
             zoom: Number(config.zoom) || 12,
             markers: Array.isArray(config.markers) ? config.markers : [],
@@ -464,17 +465,78 @@
         return { name: String(name || ''), address: String(address || ''), lng: lng, lat: lat };
     }
 
+    /** 腾讯检索失败提示：把常见 status 映射为可操作的中文指引。 */
+    function tencentSearchError(res, fallback) {
+        var status = res && res.status !== undefined ? Number(res.status) : NaN;
+        var message = String((res && res.message) || '');
+        if (status === 111) {
+            return '腾讯地图检索失败：当前 Key 开启了 WebServiceAPI 签名校验，请在应用设置填写「腾讯 JS SK」，或到腾讯位置服务控制台把 WebServiceAPI 校验方式改为「域名白名单」';
+        }
+        if (status === 110) {
+            return '腾讯地图检索失败：当前域名未被授权，请在腾讯位置服务控制台为该 Key 配置授权域名（白名单）';
+        }
+        if (status === 199) {
+            return '腾讯地图检索失败：该 Key 未开启 WebServiceAPI，请在腾讯位置服务控制台勾选 WebServiceAPI';
+        }
+        if (status === 190 || status === 311) {
+            return '腾讯地图检索失败：腾讯 JS Key 无效，请检查应用设置中的「腾讯 JS Key」';
+        }
+        if (status === 120 || status === 121) {
+            return '腾讯地图检索失败：请求超出配额或频率限制，请稍后重试';
+        }
+        return message ? ('腾讯地图检索失败：' + message) : (fallback || '腾讯地图地点检索失败');
+    }
+
+    /** 高德检索失败提示：解析 PlaceSearch 回调/异常中的 info 与 infocode，映射为可操作的中文指引。 */
+    function amapSearchError(result) {
+        var info = '';
+        var infocode = '';
+        if (typeof result === 'string') {
+            info = result;
+        } else if (result && typeof result === 'object') {
+            var origin = result.origin && typeof result.origin === 'object' ? result.origin : result;
+            info = String(origin.info || origin.msg || origin.message || '');
+            infocode = String(origin.infocode || result.infocode || '');
+        }
+        if (info === 'USERKEY_PLAT_NOMATCH' || infocode === '10009') {
+            return '高德地图 Key 与平台不匹配（10009）：请在应用设置填写「Web端(JS API)」类型的 Key，并同时填写对应的安全密钥 securityJsCode';
+        }
+        if (info === 'INVALID_USER_SCODE' || infocode === '10008') {
+            return '高德地图安全密钥（securityJsCode）未配置或不匹配：请在应用设置填写当前 JS Key 对应的安全密钥';
+        }
+        if (info === 'INVALID_USER_KEY' || infocode === '10001') {
+            return '高德地图 JS Key 无效或已过期，请检查应用设置中的「高德 JS Key」';
+        }
+        if (info === 'INVALID_USER_DOMAIN' || infocode === '10006') {
+            return '当前域名不在高德地图 Key 的域名白名单内，请到高德控制台配置白名单';
+        }
+        if (info === 'SERVICE_NOT_AVAILABLE' || infocode === '10002') {
+            return '当前高德地图 Key 没有地点检索服务权限，请到高德控制台为该 JS Key 开通服务';
+        }
+        if (info === 'INSUFFICIENT_PRIVILEGES' || infocode === '10012') {
+            return '高德地图 Key 权限不足，无法执行地点检索，请检查高德控制台 Key 配置';
+        }
+        if (info === 'DAILY_QUERY_OVER_LIMIT' || infocode === '10003' || info === 'ACCESS_TOO_FREQUENT' || infocode === '10004') {
+            return '高德地图地点检索请求超出配额或频率限制，请稍后重试';
+        }
+        var detail = info || infocode;
+        return detail ? ('高德地图地点检索失败：' + detail) : '高德地图地点检索失败';
+    }
+
     /** 腾讯 GL：TMap.service.Suggestion（SDK 地址须带 libraries=service），全国范围关键词联想检索。 */
-    function searchTencent(api, keyword) {
+    function searchTencent(api, keyword, serviceSk) {
         return new Promise(function (resolve, reject) {
             if (!api.service || typeof api.service.Suggestion !== 'function') {
                 reject(new Error('腾讯地图 SDK 未加载检索服务，请确认 SDK 地址带 libraries=service'));
                 return;
             }
             var suggestion = new api.service.Suggestion({ pageSize: 10 });
-            suggestion.getSuggestions({ keyword: keyword }).then(function (res) {
+            var params = { keyword: keyword };
+            // 腾讯 Key 开启 WebServiceAPI 签名校验时须携带 servicesk（直接传 SK 字符串，无需 MD5）
+            if (serviceSk) { params.servicesk = serviceSk; }
+            suggestion.getSuggestions(params).then(function (res) {
                 if (!res || Number(res.status) !== 0) {
-                    reject(new Error((res && res.message) || '腾讯地图地点检索失败'));
+                    reject(new Error(tencentSearchError(res)));
                     return;
                 }
                 var list = [];
@@ -484,7 +546,7 @@
                 });
                 resolve(list);
             }).catch(function (error) {
-                reject(new Error((error && error.message) || '腾讯地图地点检索失败'));
+                reject(new Error(tencentSearchError(error, (error && error.message) || '腾讯地图地点检索失败')));
             });
         });
     }
@@ -501,25 +563,28 @@
                     reject(new Error('高德地图 SDK 未加载 POI 检索插件'));
                     return;
                 }
-                var placeSearch = new api.PlaceSearch({ extensions: 'base', pageSize: 10 });
-                placeSearch.search(keyword, function (status, result) {
-                    if (status === 'complete') {
-                        var pois = (result && result.poiList && result.poiList.pois) || [];
-                        var list = [];
-                        pois.forEach(function (poi) {
-                            var point = readPoint(poi && poi.location, poi && poi.name, poi && poi.address);
-                            if (point) list.push(point);
-                        });
-                        resolve(list);
-                        return;
-                    }
-                    if (status === 'no_data') {
-                        resolve([]);
-                        return;
-                    }
-                    var info = (result && result.info) || '';
-                    reject(new Error(info ? ('高德地图地点检索失败：' + info) : '高德地图地点检索失败'));
-                });
+                try {
+                    var placeSearch = new api.PlaceSearch({ extensions: 'base', pageSize: 10 });
+                    placeSearch.search(keyword, function (status, result) {
+                        if (status === 'complete') {
+                            var pois = (result && result.poiList && result.poiList.pois) || [];
+                            var list = [];
+                            pois.forEach(function (poi) {
+                                var point = readPoint(poi && poi.location, poi && poi.name, poi && poi.address);
+                                if (point) list.push(point);
+                            });
+                            resolve(list);
+                            return;
+                        }
+                        if (status === 'no_data') {
+                            resolve([]);
+                            return;
+                        }
+                        reject(new Error(amapSearchError(result)));
+                    });
+                } catch (e) {
+                    reject(new Error(amapSearchError(e)));
+                }
             });
         });
     }
@@ -699,7 +764,7 @@
             ctx.search = function (keyword) {
                 var text = String(keyword === null || keyword === undefined ? '' : keyword).replace(/^\s+|\s+$/g, '');
                 if (text === '') return Promise.reject(new Error('请输入地点关键词'));
-                if (provider === 'tencent') return searchTencent(api, text);
+                if (provider === 'tencent') return searchTencent(api, text, config.serviceSk);
                 if (provider === 'amap') return searchAmap(api, text);
                 return searchBaidu(api, ctx.map, text).then(function (list) {
                     return list.map(function (item) {

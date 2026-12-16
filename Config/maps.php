@@ -10,6 +10,7 @@
 return [
     'provider'            => 'tencent',
     'tencent_js_key'      => '',
+    'tencent_js_sk'       => '',
     'amap_js_key'         => '',
     'amap_security_code'  => '',
     'baidu_js_ak'         => '',
