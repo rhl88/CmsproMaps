@@ -16,12 +16,6 @@
     <div class="layui-row layui-col-space15">
         <div class="layui-col-md12">
             <div class="layui-card">
-                <div class="layui-card-header"><i class="fa fa-info-circle" aria-hidden="true"></i> 说明</div>
-                <div class="layui-card-body">这里仅展示归属于当前登录账号的点位，你可以新建、编辑或删除自己的点位。</div>
-            </div>
-        </div>
-        <div class="layui-col-md12">
-            <div class="layui-card">
                 <div class="layui-card-header"><i class="fa fa-search" aria-hidden="true"></i> 搜索条件</div>
                 <div class="layui-card-body">
                     <form class="layui-form" lay-filter="userSearchForm" onsubmit="return false;">
